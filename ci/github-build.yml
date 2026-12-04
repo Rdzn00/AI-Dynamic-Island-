@@ -32,6 +32,11 @@ jobs:
       - name: Bina APK
         run: gradle assembleDebug --stacktrace --no-daemon
 
+      - name: Cetak SHA-256 tandatangan APK
+        run: |
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep -i sha-256
+          echo "Mesti sama dengan keystore: 18:0B:C0:18:A0:38:E3:F4:D9:9B:F2:6F:4D:DF:84:62:DE:84:BB:28:C7:15:C2:9A:9E:78:18:A8:D4:AA:40:16"
+
       - uses: actions/upload-artifact@v7
         with:
           name: Mochi-APK
