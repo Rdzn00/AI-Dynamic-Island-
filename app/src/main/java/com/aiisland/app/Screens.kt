@@ -228,7 +228,7 @@ private fun Wave(h: List<Float>, color: Color) {
             val p = Path()
             p.moveTo(xs[0], ys[0])
             for (i in 1 until n - 1) {
-                p.quadraticBezierTo(xs[i], ys[i], (xs[i] + xs[i + 1]) / 2f, (ys[i] + ys[i + 1]) / 2f)
+                p.quadraticTo(xs[i], ys[i], (xs[i] + xs[i + 1]) / 2f, (ys[i] + ys[i + 1]) / 2f)
             }
             p.lineTo(xs[n - 1], ys[n - 1])
             drawPath(p, color, style = Stroke(width = 5f, cap = StrokeCap.Round, join = StrokeJoin.Round))
