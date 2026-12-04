@@ -3,10 +3,11 @@ package com.aiisland.app
 import android.content.Intent
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
+import android.view.View
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -25,10 +26,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -55,6 +58,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -65,26 +69,56 @@ import androidx.compose.ui.unit.sp
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.random.Random
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private enum class Mode { SMALL, INFO, NOTE, VOICE, MUSIC, CHARGE, FLASH, CALL, FACE }
 
 private val Soft = Color(0xFF9AA3B2)
 private val Mint = Color(0xFF7CF0C8)
 
+// Gaya bounce: 0 = lembut, 1 = kenyal, 2 = jelly
+private fun bounceDamping(style: Int): Float = when (style) {
+    0 -> 0.82f
+    2 -> 0.5f
+    else -> 0.62f
+}
+
+private fun bounceStiffness(style: Int): Float = when (style) {
+    0 -> 380f
+    2 -> 260f
+    else -> 400f
+}
+
+// Getaran sentuhan: 0 = mati, 1 = lembut, 2 = sederhana
+private fun buzz(view: View, level: Int, firm: Boolean) {
+    if (level <= 0) return
+    val kind = if (firm) {
+        if (level >= 2) HapticFeedbackConstants.LONG_PRESS else HapticFeedbackConstants.CONTEXT_CLICK
+    } else {
+        if (level >= 2) HapticFeedbackConstants.CONTEXT_CLICK else HapticFeedbackConstants.CLOCK_TICK
+    }
+    view.performHapticFeedback(kind)
+}
+
 @Composable
 fun Island(phone: Phone) {
     var open by remember { mutableStateOf(false) }
     var activity by remember { mutableStateOf(0) }
     var micro by remember { mutableStateOf<Mood?>(null) }
+    var react by remember { mutableStateOf<Mood?>(null) }
+    var reactKey by remember { mutableStateOf(0) }
     var chargeShow by remember { mutableStateOf(false) }
     var faceShow by remember { mutableStateOf(false) }
+    var forceInfo by remember { mutableStateOf(false) }
     var wasCall by remember { mutableStateOf(false) }
     var seen by remember { mutableStateOf(false) }
     var mseen by remember { mutableStateOf(false) }
     val view = LocalView.current
     val ctx = LocalContext.current
+    val screenW = LocalConfiguration.current.screenWidthDp.toFloat()
     val scope = rememberCoroutineScope()
     val dragX = remember { Animatable(0f) }
     val dragY = remember { Animatable(0f) }
@@ -99,11 +133,17 @@ fun Island(phone: Phone) {
     val media by Bus.media
     val pw by Bus.pillW
     val ph by Bus.pillH
+    val cardPct by Bus.cardScale
+    val bounce by Bus.bounce
+    val ringer by Bus.ringer
+    val torch by Bus.torch
+    val preview by Bus.preview
 
     fun close() {
         open = false
         chargeShow = false
         faceShow = false
+        forceInfo = false
         Bus.note.value = null
         Bus.replyTo.value = null
         Bus.flash.value = null
@@ -115,6 +155,35 @@ fun Island(phone: Phone) {
         return Bus.note.value == null && Bus.voice.value == Voice.IDLE && Bus.call.value == null
     }
 
+    fun poke() {
+        buzz(view, Bus.haptic.value, false)
+        react = Mood.GIGGLE
+        reactKey += 1
+    }
+
+    LaunchedEffect(Unit) {
+        watchTorch(ctx)
+    }
+    LaunchedEffect(reactKey) {
+        if (reactKey > 0) {
+            delay(1100L)
+            react = null
+        }
+    }
+    var seenPreview by remember { mutableStateOf(Bus.preview.value) }
+    LaunchedEffect(preview) {
+        if (preview != seenPreview) {
+            seenPreview = preview
+            if (open) {
+                close()
+                delay(450L)
+            }
+            forceInfo = true
+            open = true
+            activity += 1
+            poke()
+        }
+    }
     LaunchedEffect(note?.id) {
         if (note != null) {
             open = true
@@ -201,21 +270,25 @@ fun Island(phone: Phone) {
 
     val base = moodOf(phone)
     val m = micro
+    val rc = react
     val fl = flash
     val cur = note
     val cl = call
     val md = media
     val dancing = md?.playing == true && !phone.dizzy && !phone.faceDown
+    val calm = open && cl == null && voice == Voice.IDLE && cur == null && fl == null && !faceShow && !chargeShow
     val mood = when {
         cl != null -> Mood.RING
         voice == Voice.LISTENING -> Mood.LISTENING
         voice == Voice.RESULT || voice == Voice.SENT -> Mood.HAPPY
         voice == Voice.ERROR -> Mood.SURPRISED
+        rc != null -> rc
         cur != null && open -> Mood.HAPPY
         fl != null && open -> fl.mood
         faceShow && open -> Mood.HAPPY
         chargeShow && open -> if (phone.battery >= 100) Mood.PARTY else Mood.ENERGY
         dancing -> Mood.DANCE
+        calm && base == Mood.NEUTRAL -> Mood.FOCUS
         m != null && base == Mood.NEUTRAL -> m
         else -> base
     }
@@ -227,46 +300,62 @@ fun Island(phone: Phone) {
         faceShow -> Mode.FACE
         fl != null -> Mode.FLASH
         chargeShow -> Mode.CHARGE
-        md != null -> Mode.MUSIC
+        md != null && !forceInfo -> Mode.MUSIC
         else -> Mode.INFO
     }
 
-    val tw = when (mode) {
-        Mode.SMALL -> pw.dp
-        Mode.INFO -> 300.dp
-        Mode.NOTE -> 340.dp
-        Mode.VOICE -> 340.dp
-        Mode.MUSIC -> 340.dp
-        Mode.CHARGE -> 300.dp
-        Mode.FLASH -> 300.dp
-        Mode.CALL -> 340.dp
-        Mode.FACE -> 230.dp
+    // Saiz asas (dp) kandungan setiap mod. Kad sebenar = saiz asas x skala kad.
+    val bw = when (mode) {
+        Mode.SMALL -> pw.toFloat()
+        Mode.INFO -> 340f
+        Mode.NOTE -> 340f
+        Mode.VOICE -> 340f
+        Mode.MUSIC -> 340f
+        Mode.CHARGE -> 300f
+        Mode.FLASH -> 300f
+        Mode.CALL -> 340f
+        Mode.FACE -> 240f
     }
-    val th = when (mode) {
-        Mode.SMALL -> ph.dp
-        Mode.INFO -> 76.dp
-        Mode.NOTE -> 108.dp
-        Mode.VOICE -> if (voice == Voice.LISTENING) 148.dp else 96.dp
-        Mode.MUSIC -> 176.dp
-        Mode.CHARGE -> 88.dp
-        Mode.FLASH -> 76.dp
-        Mode.CALL -> 136.dp
-        Mode.FACE -> 88.dp
+    val bh = when (mode) {
+        Mode.SMALL -> ph.toFloat()
+        Mode.INFO -> 152f
+        Mode.NOTE -> 116f
+        Mode.VOICE -> if (voice == Voice.LISTENING) 156f else 104f
+        Mode.MUSIC -> 184f
+        Mode.CHARGE -> 96f
+        Mode.FLASH -> 82f
+        Mode.CALL -> 146f
+        Mode.FACE -> 92f
     }
-    val tr = if (mode == Mode.SMALL) (ph / 2f).dp else 30.dp
-    val anim = spring<Dp>(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow)
-    val w by animateDpAsState(tw, anim, label = "w")
-    val h by animateDpAsState(th, anim, label = "h")
-    val r by animateDpAsState(tr, anim, label = "r")
+    val k = if (mode == Mode.SMALL) 1f else minOf(cardPct / 100f, (screenW - 16f) / bw)
+    val tw = if (mode == Mode.SMALL) bw else maxOf(bw * k, pw + 50f)
+    val th = bh * k
+    val tr = if (mode == Mode.SMALL) ph / 2f else 30f * k
+
+    val dpSpec = spring<Dp>(bounceDamping(bounce), bounceStiffness(bounce))
+    val wA by animateDpAsState(tw.dp, dpSpec, label = "w")
+    val hA by animateDpAsState(th.dp, dpSpec, label = "h")
+    val rA by animateDpAsState(tr.dp, dpSpec, label = "r")
+    val wd = maxOf(wA.value, 24f)
+    val hd = maxOf(hA.value, 16f)
+    val rd = maxOf(rA.value, 0f)
+
+    // Seberapa "terbuka" kad (0 = kapsul, 1 = kad penuh). Kandungan ikut saiz kad.
+    val ref = remember { floatArrayOf(300f) }
+    if (mode != Mode.SMALL) ref[0] = maxOf(tw, pw + 60f)
+    val e = ((wd - pw) / maxOf(ref[0] - pw, 40f)).coerceIn(0f, 1f)
+    val pillAlpha = (1f - e / 0.28f).coerceIn(0f, 1f)
+    val bigAlpha = ((e - 0.18f) / 0.4f).coerceIn(0f, 1f)
+    val fit = minOf(wd / bw, hd / bh).coerceIn(0.3f, 1.5f)
 
     var boxMod = Modifier
-        .size(w, h)
+        .size(wd.dp, hd.dp)
         .graphicsLayer {
             translationX = dragX.value
             translationY = dragY.value
             alpha = 1f - (abs(dragX.value) / 700f + abs(dragY.value) / 400f).coerceIn(0f, 0.7f)
         }
-        .clip(RoundedCornerShape(r))
+        .clip(RoundedCornerShape(rd.dp))
         .background(Color.Black)
     if (mode == Mode.MUSIC && md != null) {
         boxMod = boxMod.background(
@@ -283,20 +372,23 @@ fun Island(phone: Phone) {
                         val n = Bus.note.value
                         if (c != null) {
                             firePending(ctx, c.open)
+                            buzz(view, Bus.haptic.value, false)
                         } else if (open && n != null && Bus.voice.value == Voice.IDLE && n.content != null) {
                             firePending(ctx, n.content)
                             close()
+                            buzz(view, Bus.haptic.value, false)
                         } else if (open) {
                             close()
+                            buzz(view, Bus.haptic.value, false)
                         } else {
                             open = true
                             activity += 1
+                            poke()
                         }
-                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     },
                     onLongPress = {
                         if (Bus.call.value == null) {
-                            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                            buzz(view, Bus.haptic.value, true)
                             open = true
                             activity += 1
                             Bus.note.value = null
@@ -338,120 +430,314 @@ fun Island(phone: Phone) {
                         }
                     }
                 }
-            }
+            },
+        contentAlignment = Alignment.Center
     ) {
-        if (mode == Mode.MUSIC && md != null) {
-            MusicLayout(md, mood, phone.tilt) { activity += 1 }
-        } else if (mode == Mode.CHARGE) {
-            ChargeLayout(phone.battery, mood)
-        } else if (mode == Mode.CALL && cl != null) {
-            CallLayout(cl, mood, phone.tilt)
-        } else if (mode == Mode.FACE) {
-            FaceIdLayout()
-        } else {
-            Row(
+        // Kapsul kecil: pudar bila kad mengembang.
+        if (pillAlpha > 0f) {
+            Box(
                 Modifier
-                    .align(Alignment.CenterStart)
-                    .fillMaxWidth()
-                    .padding(start = if (mode == Mode.SMALL) 8.dp else 14.dp, end = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .requiredSize(pw.dp, ph.dp)
+                    .graphicsLayer { alpha = pillAlpha }
             ) {
-                Robot(mood, if (mode == Mode.SMALL) (ph * 0.74f).dp else 48.dp, tilt = phone.tilt)
-                if (mode != Mode.SMALL) {
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        if (mode == Mode.NOTE && cur != null) {
-                            NoteInfo(cur)
-                        } else if (mode == Mode.VOICE) {
-                            VoiceInfo(
-                                voice,
-                                voiceText,
-                                replyTo,
-                                {
-                                    val target = Bus.replyTo.value
-                                    val txt = Bus.voiceText.value.trim()
-                                    if (target != null) {
-                                        if (txt.isNotEmpty()) {
+                Box(
+                    Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = 8.dp)
+                ) {
+                    Robot(mood, (ph * 0.74f).dp, tilt = phone.tilt)
+                }
+                if (md != null && md.playing) {
+                    Box(
+                        Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = 18.dp)
+                    ) {
+                        Equalizer(true, 14.dp, Color(md.accent))
+                    }
+                } else if (phone.charging) {
+                    Box(
+                        Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = 14.dp)
+                    ) {
+                        ChargeRing(phone.battery, 20.dp)
+                    }
+                } else if (mood == Mood.SLEEP) {
+                    val za by rememberInfiniteTransition(label = "z").animateFloat(
+                        initialValue = 0.3f,
+                        targetValue = 1f,
+                        animationSpec = infiniteRepeatable(tween(1200), RepeatMode.Reverse),
+                        label = "za"
+                    )
+                    Text(
+                        "zZz",
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = 14.dp),
+                        color = Soft.copy(alpha = za),
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+        }
+        // Kad besar: dilukis pada saiz asas, kemudian diskalakan seiring kad (liquid).
+        if (mode != Mode.SMALL) {
+            Box(
+                Modifier
+                    .requiredSize(bw.dp, bh.dp)
+                    .graphicsLayer {
+                        scaleX = fit
+                        scaleY = fit
+                        alpha = bigAlpha
+                    }
+            ) {
+                if (mode == Mode.MUSIC && md != null) {
+                    MusicLayout(md, mood, phone.tilt) { activity += 1 }
+                } else if (mode == Mode.CHARGE) {
+                    ChargeLayout(phone.battery, mood)
+                } else if (mode == Mode.CALL && cl != null) {
+                    CallLayout(cl, mood, phone.tilt)
+                } else if (mode == Mode.FACE) {
+                    FaceIdLayout()
+                } else if (mode == Mode.INFO) {
+                    InfoCard(
+                        phone,
+                        mood,
+                        ringer,
+                        torch,
+                        { poke() },
+                        { activity += 1 },
+                        {
+                            Bus.note.value = null
+                            Bus.replyTo.value = null
+                            Bus.startVoice()
+                            activity += 1
+                        }
+                    )
+                } else {
+                    Row(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ListenRobot(mood, 54.dp, phone.tilt)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            if (mode == Mode.NOTE && cur != null) {
+                                NoteInfo(cur)
+                            } else if (mode == Mode.VOICE) {
+                                VoiceInfo(
+                                    voice,
+                                    voiceText,
+                                    replyTo,
+                                    {
+                                        val target = Bus.replyTo.value
+                                        val txt = Bus.voiceText.value.trim()
+                                        if (target != null) {
+                                            if (txt.isNotEmpty()) {
+                                                Bus.endVoice()
+                                                val ok = Bus.sendReply(target, txt)
+                                                Bus.voiceText.value = if (ok) txt else L.t("send_failed")
+                                                Bus.voice.value = if (ok) Voice.SENT else Voice.ERROR
+                                            }
+                                        } else {
                                             Bus.endVoice()
-                                            val ok = Bus.sendReply(target, txt)
-                                            Bus.voiceText.value = if (ok) txt else L.t("send_failed")
-                                            Bus.voice.value = if (ok) Voice.SENT else Voice.ERROR
+                                            Bus.voice.value = Voice.RESULT
                                         }
-                                    } else {
-                                        Bus.endVoice()
-                                        Bus.voice.value = Voice.RESULT
+                                        activity += 1
+                                    },
+                                    { close() }
+                                )
+                            } else if (mode == Mode.FLASH && fl != null) {
+                                FlashInfo(fl)
+                            } else {
+                                InfoText(phone, mood)
+                            }
+                        }
+                        if (mode == Mode.NOTE && cur != null && cur.reply != null) {
+                            Spacer(Modifier.width(10.dp))
+                            Column(
+                                horizontalAlignment = Alignment.End,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                MiniBtn(L.t("reply_voice"), true) {
+                                    Bus.replyTo.value = cur
+                                    Bus.startVoice()
+                                    activity += 1
+                                }
+                                MiniBtn(L.t("reply_text"), false) {
+                                    Bus.replyTo.value = cur
+                                    try {
+                                        ctx.startActivity(
+                                            Intent(ctx, ReplyActivity::class.java)
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        )
+                                    } catch (e: Exception) {
                                     }
                                     activity += 1
-                                },
-                                { close() }
-                            )
-                        } else if (mode == Mode.FLASH && fl != null) {
-                            FlashInfo(fl)
-                        } else {
-                            InfoText(phone, mood)
-                        }
-                    }
-                    if (mode == Mode.NOTE && cur != null && cur.reply != null) {
-                        Spacer(Modifier.width(10.dp))
-                        Column(
-                            horizontalAlignment = Alignment.End,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            MiniBtn(L.t("reply_voice"), true) {
-                                Bus.replyTo.value = cur
-                                Bus.startVoice()
-                                activity += 1
-                            }
-                            MiniBtn(L.t("reply_text"), false) {
-                                Bus.replyTo.value = cur
-                                try {
-                                    ctx.startActivity(
-                                        Intent(ctx, ReplyActivity::class.java)
-                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    )
-                                } catch (e: Exception) {
                                 }
-                                activity += 1
                             }
                         }
                     }
                 }
             }
         }
-        if (mode == Mode.SMALL && md != null && md.playing) {
+    }
+}
+
+// Robot yang bijak ikut paras suara semasa mendengar. Bacaan paras dibaca di sini
+// supaya hanya robot ini yang dilukis semula, bukan seluruh island.
+@Composable
+private fun ListenRobot(mood: Mood, size: Dp, tilt: Float) {
+    val lv by Bus.level
+    Robot(mood, size, tilt = tilt, level = if (mood == Mood.LISTENING) lv else 0f)
+}
+
+@Composable
+private fun InfoCard(
+    phone: Phone,
+    mood: Mood,
+    ringer: Int,
+    torch: Boolean,
+    onPoke: () -> Unit,
+    onActivity: () -> Unit,
+    onMic: () -> Unit
+) {
+    val ctx = LocalContext.current
+    var st by remember { mutableStateOf(Stats()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            st = withContext(Dispatchers.IO) { readStats(ctx) }
+            delay(3000L)
+        }
+    }
+    val ramF = if (st.ramTotal > 0f) st.ramUsed / st.ramTotal else 0f
+    val low = phone.battery <= 15 && !phone.charging
+    Row(
+        Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            Modifier.width(86.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Box(
                 Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 18.dp)
+                    .size(72.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Color.White.copy(alpha = 0.07f))
+                    .pointerInput(Unit) {
+                        detectTapGestures(onTap = { onPoke() })
+                    },
+                contentAlignment = Alignment.Center
             ) {
-                Equalizer(true, 14.dp, Color(md.accent))
+                Robot(mood, 60.dp, tilt = phone.tilt)
             }
-        } else if (mode == Mode.SMALL && phone.charging) {
-            Box(
-                Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 14.dp)
-            ) {
-                ChargeRing(phone.battery, 20.dp)
-            }
-        } else if (mode == Mode.SMALL && mood == Mood.SLEEP) {
-            val za by rememberInfiniteTransition(label = "z").animateFloat(
-                initialValue = 0.3f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(tween(1200), RepeatMode.Reverse),
-                label = "za"
-            )
+            Spacer(Modifier.height(6.dp))
+            Text(L.t("mode_active"), color = Soft, fontSize = 10.sp, maxLines = 1)
             Text(
-                "zZz",
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 14.dp),
-                color = Soft.copy(alpha = za),
+                L.mood(mood),
+                color = Color.White,
                 fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
-                softWrap = false
+                overflow = TextOverflow.Ellipsis
             )
         }
+        Spacer(Modifier.width(14.dp))
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            StatRow(
+                L.t("battery"),
+                "${phone.battery}%" + if (phone.charging) " ⚡" else "",
+                phone.battery / 100f,
+                if (low) Color(0xFFFF5A5F) else Mint
+            )
+            StatRow(
+                L.t("ram"),
+                if (st.ramTotal > 0f) "${(ramF * 100f).toInt()}%" else "--",
+                ramF,
+                Color(0xFFA78BFA)
+            )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                QuickBtn("torch", torch) {
+                    setTorch(ctx, !torch)
+                    onActivity()
+                }
+                QuickBtn(if (ringer == 2) "bell" else if (ringer == 1) "vib" else "mute", ringer != 2) {
+                    cycleRinger(ctx)
+                    onActivity()
+                }
+                QuickBtn("mic", false) {
+                    onMic()
+                }
+                QuickBtn("app", false) {
+                    try {
+                        ctx.startActivity(
+                            Intent(ctx, MainActivity::class.java)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    } catch (e: Exception) {
+                    }
+                    onActivity()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatRow(label: String, value: String, frac: Float, color: Color) {
+    val f by animateFloatAsState(frac.coerceIn(0f, 1f), tween(500), label = "stat")
+    Column {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = Soft, fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f))
+            Text(value, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+        Spacer(Modifier.height(4.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(Color.White.copy(alpha = 0.1f))
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(f)
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(color)
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuickBtn(kind: String, on: Boolean, onClick: () -> Unit) {
+    val bg by animateColorAsState(if (on) Mint else Color(0xFF2A303B), tween(200), label = "qb")
+    Box(
+        Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(bg)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Ico(kind, if (on) Color.Black else Color.White, 22.dp)
     }
 }
 
@@ -486,8 +772,8 @@ private fun MusicLayout(md: Media, mood: Mood, tilt: Float, onActivity: () -> Un
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(54.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .size(58.dp)
+                        .clip(RoundedCornerShape(14.dp))
                 )
             } else {
                 Robot(mood, 48.dp, tilt = tilt)
@@ -896,6 +1182,7 @@ private fun FaceIdLayout() {
 
 @Composable
 private fun Bars() {
+    val lvl by Bus.level
     val t = rememberInfiniteTransition(label = "bars")
     Row(
         Modifier.height(24.dp),
@@ -912,7 +1199,7 @@ private fun Bars() {
             Box(
                 Modifier
                     .width(3.dp)
-                    .height((22 * f).dp)
+                    .height((22 * f * (0.35f + 0.65f * lvl)).dp)
                     .background(Mint, RoundedCornerShape(2.dp))
             )
         }

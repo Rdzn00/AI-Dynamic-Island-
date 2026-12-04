@@ -15,7 +15,9 @@ enum class Mood(val label: String) {
     PARTY("Raikan!"),
     RING("Berdering"),
     VIBRATE("Bergetar"),
-    MUTE("Senyap")
+    MUTE("Senyap"),
+    FOCUS("Fokus"),
+    GIGGLE("Geli")
 }
 
 data class Phone(

@@ -39,7 +39,7 @@ private val HeadColor = Color(0xFFE6EBF0)
 private val ScreenColor = Color(0xFF0B0F14)
 
 @Composable
-fun Robot(mood: Mood, boxSize: Dp, modifier: Modifier = Modifier, tilt: Float = 0f) {
+fun Robot(mood: Mood, boxSize: Dp, modifier: Modifier = Modifier, tilt: Float = 0f, level: Float = 0f) {
     val bobMs = when (mood) {
         Mood.SLEEP -> 4200
         Mood.DANCE -> 380
@@ -48,6 +48,8 @@ fun Robot(mood: Mood, boxSize: Dp, modifier: Modifier = Modifier, tilt: Float = 
         Mood.RING -> 300
         Mood.VIBRATE -> 120
         Mood.MUTE -> 3000
+        Mood.GIGGLE -> 250
+        Mood.FOCUS -> 2200
         Mood.SLEEPY -> 3200
         else -> 1800
     }
@@ -76,6 +78,7 @@ fun Robot(mood: Mood, boxSize: Dp, modifier: Modifier = Modifier, tilt: Float = 
         label = "wobValue"
     )
     val tiltAnim by animateFloatAsState(tilt, tween(180), label = "tilt")
+    val lv by animateFloatAsState(level, tween(90), label = "level")
     val blink = remember { Animatable(1f) }
     val gaze = remember { Animatable(0f) }
 
@@ -108,6 +111,7 @@ fun Robot(mood: Mood, boxSize: Dp, modifier: Modifier = Modifier, tilt: Float = 
             Mood.ENERGY -> wob * 0.5f
             Mood.RING -> wob * 1.2f
             Mood.VIBRATE -> wob * 0.25f
+            Mood.GIGGLE -> wob * 0.9f
             else -> 0f
         }
         rotate(angle, Offset(32f * s, 40f * s)) {
@@ -141,7 +145,7 @@ fun Robot(mood: Mood, boxSize: Dp, modifier: Modifier = Modifier, tilt: Float = 
                 val gx = if (still) 0f else (gaze.value + tiltAnim).coerceIn(-1f, 1f) * 3.5f
 
                 val smile = mood == Mood.HAPPY || mood == Mood.DANCE || mood == Mood.ENERGY ||
-                    mood == Mood.PARTY || mood == Mood.HEADPHONES || mood == Mood.RING
+                    mood == Mood.PARTY || mood == Mood.HEADPHONES || mood == Mood.RING || mood == Mood.GIGGLE
                 if (smile) {
                     for (x in floatArrayOf(20f, 35f)) {
                         val p = Path().apply {
@@ -164,7 +168,13 @@ fun Robot(mood: Mood, boxSize: Dp, modifier: Modifier = Modifier, tilt: Float = 
                             rr(Mint, x, 29f, 7f, 12f, 3.5f)
                         }
                     }
-                } else if (mood == Mood.SURPRISED || mood == Mood.LISTENING || mood == Mood.VIBRATE) {
+                } else if (mood == Mood.LISTENING) {
+                    val k = 1f + 0.22f * lv
+                    for (x in floatArrayOf(20.5f, 35.5f)) {
+                        rr(Mint, x + gx + 4f - 4f * k, 34f - 7f * k, 8f * k, 14f * k, 4f * k)
+                    }
+                    rr(Mint, 28f, 43f, 8f, 1.5f + 4.5f * lv, 2f)
+                } else if (mood == Mood.SURPRISED || mood == Mood.VIBRATE) {
                     for (x in floatArrayOf(20.5f, 35.5f)) {
                         rr(Mint, x + gx, 27f, 8f, 14f, 4f)
                     }
@@ -180,6 +190,24 @@ fun Robot(mood: Mood, boxSize: Dp, modifier: Modifier = Modifier, tilt: Float = 
                         quadraticBezierTo(32f * s, 47f * s, 35.5f * s, 43.5f * s)
                     }
                     drawPath(p, Mint, style = Stroke(width = 2.2f * s, cap = StrokeCap.Round))
+                } else if (mood == Mood.FOCUS) {
+                    for (x in floatArrayOf(21f, 36f)) {
+                        rr(Mint, x + gx, 31f, 7f, 8f, 2.5f)
+                    }
+                    drawLine(
+                        Mint,
+                        Offset((19.5f + gx) * s, 27f * s),
+                        Offset((28f + gx) * s, 29.5f * s),
+                        strokeWidth = 2f * s,
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        Mint,
+                        Offset((44.5f + gx) * s, 27f * s),
+                        Offset((36f + gx) * s, 29.5f * s),
+                        strokeWidth = 2f * s,
+                        cap = StrokeCap.Round
+                    )
                 } else if (mood == Mood.MUTE) {
                     for (x in floatArrayOf(21f, 36f)) {
                         rr(Mint, x + gx, 33f, 7f, 5f, 2.5f)

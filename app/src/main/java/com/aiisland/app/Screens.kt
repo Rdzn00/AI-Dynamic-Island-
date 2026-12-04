@@ -146,7 +146,7 @@ private fun Header(active: Boolean) {
             Robot(if (active) Mood.HAPPY else Mood.SLEEPY, 72.dp)
         }
         Spacer(Modifier.height(10.dp))
-        Text("Mochi Dynamic Island v0.6.0", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        Text("Mochi Dynamic Island v0.7.0", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
         Text(L.t("home_sub"), color = C.Soft, fontSize = 13.sp)
     }
 }
@@ -525,6 +525,101 @@ private fun CalibratorCard() {
 }
 
 @Composable
+private fun ChipRow(items: List<String>, sel: Int, onPick: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items.forEachIndexed { i, label ->
+            val on = i == sel
+            Box(
+                Modifier
+                    .weight(1f)
+                    .glass(if (on) C.Mint else Color.White, if (on) C.Mint else Color.White, 16.dp)
+                    .clickable { onPick(i) }
+                    .padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    label,
+                    color = if (on) C.Mint else Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CapsuleCard() {
+    val ctx = LocalContext.current
+    val cs by Bus.cardScale
+    val bounce by Bus.bounce
+    val hap by Bus.haptic
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .glass(C.Purple, C.Cyan, 24.dp)
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Ico("app", C.Purple, 26.dp)
+            Spacer(Modifier.width(10.dp))
+            Text(L.t("card_title"), color = Gold, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Text(L.t("card_desc"), color = Color(0xFFD7DEE8), fontSize = 14.sp)
+        CalRow(L.t("card_size"), "$cs %  (70 - 130)", cs, 70, 130, { Bus.cardScale.value = it }) { Bus.save(ctx) }
+        Text(L.t("bounce"), color = Color.White, fontSize = 15.sp)
+        ChipRow(
+            listOf(L.t("bounce_soft"), L.t("bounce_spring"), L.t("bounce_jelly")),
+            bounce
+        ) {
+            Bus.bounce.value = it
+            Bus.save(ctx)
+            Bus.preview.value = System.nanoTime()
+        }
+        Text(L.t("haptic"), color = Color.White, fontSize = 15.sp)
+        ChipRow(
+            listOf(L.t("haptic_off"), L.t("haptic_soft"), L.t("haptic_mid")),
+            hap
+        ) {
+            Bus.haptic.value = it
+            Bus.save(ctx)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .glass(C.Mint, C.Mint, 18.dp)
+                    .clickable { Bus.preview.value = System.nanoTime() }
+                    .padding(12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(L.t("card_test"), color = C.Mint, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(L.t("card_test_sub"), color = C.Soft, fontSize = 11.sp, textAlign = TextAlign.Center)
+                }
+            }
+            Box(
+                Modifier
+                    .weight(1f)
+                    .glass(Color.White, Color.White, 18.dp)
+                    .clickable {
+                        Bus.cardScale.value = 100
+                        Bus.bounce.value = 1
+                        Bus.haptic.value = 1
+                        Bus.save(ctx)
+                    }
+                    .padding(12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(L.t("card_reset"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
 fun SettingScreen(
     svcOn: Boolean,
     notifOn: Boolean,
@@ -544,6 +639,7 @@ fun SettingScreen(
         PageTitle(L.t("set_title"), L.t("set_sub"))
         LanguageCard()
         CalibratorCard()
+        CapsuleCard()
         Text(L.t("perms"), color = C.Soft, fontSize = 14.sp)
         SetupRow(L.t("perm_island"), svcOn, L.t("btn_enable"), onAccess)
         SetupRow(L.t("perm_notif"), notifOn, L.t("btn_give"), onNotif)

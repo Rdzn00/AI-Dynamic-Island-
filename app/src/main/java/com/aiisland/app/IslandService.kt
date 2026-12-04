@@ -119,7 +119,9 @@ class IslandService : AccessibilityService(), SensorEventListener {
     private val listener = object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) {}
         override fun onBeginningOfSpeech() {}
-        override fun onRmsChanged(rmsdB: Float) {}
+        override fun onRmsChanged(rmsdB: Float) {
+            Bus.level.value = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
+        }
         override fun onBufferReceived(buffer: ByteArray?) {}
         override fun onEndOfSpeech() {}
         override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -294,6 +296,7 @@ class IslandService : AccessibilityService(), SensorEventListener {
     private fun refreshRinger(announce: Boolean) {
         val am = audio ?: return
         val m = am.ringerMode
+        Bus.ringer.value = m
         if (m == lastRinger) return
         val first = lastRinger == -1
         lastRinger = m
@@ -372,6 +375,7 @@ class IslandService : AccessibilityService(), SensorEventListener {
 
     private fun endVoice() {
         listening = false
+        Bus.level.value = 0f
         handler.removeCallbacks(restart)
         recognizer?.destroy()
         recognizer = null

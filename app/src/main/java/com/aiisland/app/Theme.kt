@@ -235,6 +235,44 @@ fun Ico(kind: String, color: Color, size: Dp = 24.dp) {
                 poly(false, 8f, 21f, 3f, 21f, 3f, 16f)
                 drawCircle(color, 3f * s, Offset(12f * s, 12f * s), style = st)
             }
+            "torch" -> {
+                poly(true, 8f, 2f, 16f, 2f, 15f, 8f, 9f, 8f)
+                rect(9.5f, 8f, 5f, 13f, 1.5f)
+                drawCircle(color, 1.2f * s, Offset(12f * s, 13f * s))
+            }
+            "bell", "mute" -> {
+                val p = Path()
+                p.moveTo(6f * s, 17f * s)
+                p.lineTo(6f * s, 11f * s)
+                p.cubicTo(6f * s, 7f * s, 9f * s, 5f * s, 12f * s, 5f * s)
+                p.cubicTo(15f * s, 5f * s, 18f * s, 7f * s, 18f * s, 11f * s)
+                p.lineTo(18f * s, 17f * s)
+                p.close()
+                drawPath(p, color, style = st)
+                line(4f, 17f, 20f, 17f)
+                drawCircle(color, 1.6f * s, Offset(12f * s, 20f * s))
+                if (kind == "mute") line(4f, 4f, 20f, 20f)
+            }
+            "vib" -> {
+                rect(8f, 4f, 8f, 16f, 1.5f)
+                line(4f, 8f, 4f, 16f)
+                line(20f, 8f, 20f, 16f)
+            }
+            "mic" -> {
+                rect(9f, 3f, 6f, 11f, 3f)
+                val p = Path()
+                p.moveTo(5f * s, 11f * s)
+                p.cubicTo(5f * s, 15f * s, 8.5f * s, 18f * s, 12f * s, 18f * s)
+                p.cubicTo(15.5f * s, 18f * s, 19f * s, 15f * s, 19f * s, 11f * s)
+                drawPath(p, color, style = st)
+                line(12f, 18f, 12f, 21f)
+            }
+            "app" -> {
+                rect(4f, 4f, 7f, 7f, 2f)
+                rect(13f, 4f, 7f, 7f, 2f)
+                rect(4f, 13f, 7f, 7f, 2f)
+                rect(13f, 13f, 7f, 7f, 2f)
+            }
             "bolt" -> {
                 val p = Path()
                 p.moveTo(13f * s, 2f * s)
