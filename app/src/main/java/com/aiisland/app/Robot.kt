@@ -150,7 +150,7 @@ fun Robot(mood: Mood, boxSize: Dp, modifier: Modifier = Modifier, tilt: Float = 
                     for (x in floatArrayOf(20f, 35f)) {
                         val p = Path().apply {
                             moveTo((x + gx) * s, 39f * s)
-                            quadraticBezierTo((x + 4.5f + gx) * s, 31f * s, (x + 9f + gx) * s, 39f * s)
+                            quadraticTo((x + 4.5f + gx) * s, 31f * s, (x + 9f + gx) * s, 39f * s)
                         }
                         drawPath(p, Mint, style = Stroke(width = 3.5f * s, cap = StrokeCap.Round))
                     }
@@ -158,7 +158,7 @@ fun Robot(mood: Mood, boxSize: Dp, modifier: Modifier = Modifier, tilt: Float = 
                     for (x in floatArrayOf(21f, 36f)) {
                         val p = Path().apply {
                             moveTo(x * s, 36f * s)
-                            quadraticBezierTo((x + 3.5f) * s, 41f * s, (x + 7f) * s, 36f * s)
+                            quadraticTo((x + 3.5f) * s, 41f * s, (x + 7f) * s, 36f * s)
                         }
                         drawPath(p, Mint, style = Stroke(width = 3f * s, cap = StrokeCap.Round))
                     }
@@ -187,7 +187,7 @@ fun Robot(mood: Mood, boxSize: Dp, modifier: Modifier = Modifier, tilt: Float = 
                     }
                     val p = Path().apply {
                         moveTo(28.5f * s, 43.5f * s)
-                        quadraticBezierTo(32f * s, 47f * s, 35.5f * s, 43.5f * s)
+                        quadraticTo(32f * s, 47f * s, 35.5f * s, 43.5f * s)
                     }
                     drawPath(p, Mint, style = Stroke(width = 2.2f * s, cap = StrokeCap.Round))
                 } else if (mood == Mood.FOCUS) {
@@ -247,7 +247,7 @@ fun Robot(mood: Mood, boxSize: Dp, modifier: Modifier = Modifier, tilt: Float = 
                 } else if (mood == Mood.HEADPHONES) {
                     val band = Path().apply {
                         moveTo(6f * s, 30f * s)
-                        quadraticBezierTo(32f * s, -6f * s, 58f * s, 30f * s)
+                        quadraticTo(32f * s, -6f * s, 58f * s, 30f * s)
                     }
                     drawPath(band, Cyan, style = Stroke(width = 3f * s, cap = StrokeCap.Round))
                     rr(Cyan, 0.5f, 25f, 8f, 18f, 4f)
