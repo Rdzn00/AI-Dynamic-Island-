@@ -23,6 +23,7 @@ class NotificationService : NotificationListenerService() {
 
     private val answerWords = listOf("answer", "accept", "angkat", "jawab", "terima", "接听")
     private val declineWords = listOf("decline", "reject", "tolak", "dismiss", "拒绝", "拒接")
+    private val hangWords = listOf("hang up", "hangup", "end call", "tamat", "letak", "putus", "挂断", "结束")
 
     private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { list ->
         pick(list)
@@ -74,6 +75,7 @@ class NotificationService : NotificationListenerService() {
         ctrl = null
         Bus.media.value = null
         Bus.call.value = null
+        Bus.liveCall.value = null
         Bus.dismissNote = {}
         Bus.sendReply = { _, _ -> false }
     }
@@ -176,11 +178,13 @@ class NotificationService : NotificationListenerService() {
     private fun handleCall(s: StatusBarNotification, n: Notification, extras: Bundle) {
         var answer: PendingIntent? = null
         var decline: PendingIntent? = null
+        var hangup: PendingIntent? = null
         var type = 0
         if (Build.VERSION.SDK_INT >= 31) {
             type = extras.getInt(Notification.EXTRA_CALL_TYPE, 0)
             answer = pendingOf(extras, Notification.EXTRA_ANSWER_INTENT)
             decline = pendingOf(extras, Notification.EXTRA_DECLINE_INTENT)
+            hangup = pendingOf(extras, Notification.EXTRA_HANG_UP_INTENT)
         }
         val acts = n.actions
         if (acts != null) {
@@ -188,15 +192,31 @@ class NotificationService : NotificationListenerService() {
                 val t = a.title?.toString()?.lowercase().orEmpty()
                 if (answer == null && answerWords.any { t.contains(it) }) answer = a.actionIntent
                 if (decline == null && declineWords.any { t.contains(it) }) decline = a.actionIntent
+                if (hangup == null && hangWords.any { t.contains(it) }) hangup = a.actionIntent
             }
         }
+        val name = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val incoming = type == 1 || answer != null
         if (incoming) {
-            val name = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
             Bus.call.value = CallInfo(s.key, name, answer, decline, n.contentIntent)
+            return
+        }
+        val cur = Bus.call.value
+        if (cur != null && cur.key == s.key) Bus.call.value = null
+        // Panggilan sedang berjalan: jadi aktiviti hidup (pemasa hijau dalam kapsul).
+        val ongoing = type == 2 || (type == 0 && s.isOngoing)
+        if (ongoing) {
+            val old = Bus.liveCall.value
+            val chrono = extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false)
+            val start = when {
+                chrono && n.`when` > 0L -> n.`when`
+                old != null && old.key == s.key -> old.start
+                else -> System.currentTimeMillis()
+            }
+            Bus.liveCall.value = LiveCall(s.key, name, start, hangup ?: decline, n.contentIntent)
         } else {
-            val cur = Bus.call.value
-            if (cur != null && cur.key == s.key) Bus.call.value = null
+            val lc = Bus.liveCall.value
+            if (lc != null && lc.key == s.key) Bus.liveCall.value = null
         }
     }
 
@@ -204,6 +224,8 @@ class NotificationService : NotificationListenerService() {
         val s = sbn ?: return
         val c = Bus.call.value
         if (c != null && c.key == s.key) Bus.call.value = null
+        val lc = Bus.liveCall.value
+        if (lc != null && lc.key == s.key) Bus.liveCall.value = null
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
@@ -232,6 +254,7 @@ class NotificationService : NotificationListenerService() {
         Bus.note.value = Note(
             System.nanoTime(),
             s.key,
+            s.packageName,
             label(s.packageName),
             title,
             text,

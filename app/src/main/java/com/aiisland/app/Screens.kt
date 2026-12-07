@@ -146,7 +146,7 @@ private fun Header(active: Boolean) {
             Robot(if (active) Mood.HAPPY else Mood.SLEEPY, 72.dp)
         }
         Spacer(Modifier.height(10.dp))
-        Text("Mochi Dynamic Island v0.7.0", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        Text("Mochi Dynamic Island v0.8.0", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
         Text(L.t("home_sub"), color = C.Soft, fontSize = 13.sp)
     }
 }
@@ -555,6 +555,7 @@ private fun CapsuleCard() {
     val cs by Bus.cardScale
     val bounce by Bus.bounce
     val hap by Bus.haptic
+    val glow by Bus.glow
     Column(
         Modifier
             .fillMaxWidth()
@@ -586,6 +587,12 @@ private fun CapsuleCard() {
             Bus.haptic.value = it
             Bus.save(ctx)
         }
+        Text(L.t("glow"), color = Color.White, fontSize = 15.sp)
+        ChipRow(listOf(L.t("off"), L.t("on")), if (glow) 1 else 0) {
+            Bus.glow.value = it == 1
+            Bus.save(ctx)
+            Bus.preview.value = System.nanoTime()
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
                 Modifier
@@ -608,6 +615,7 @@ private fun CapsuleCard() {
                         Bus.cardScale.value = 100
                         Bus.bounce.value = 1
                         Bus.haptic.value = 1
+                        Bus.glow.value = true
                         Bus.save(ctx)
                     }
                     .padding(12.dp),

@@ -18,6 +18,7 @@ import android.hardware.display.DisplayManager
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.media.RingtoneManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
@@ -25,6 +26,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -206,6 +210,8 @@ class IslandService : AccessibilityService(), SensorEventListener {
         Bus.startVoice = { startVoice() }
         Bus.stopVoice = { stopVoice() }
         Bus.endVoice = { endVoice() }
+        Clock.init(this)
+        Clock.onDone = { timerDone() }
         val d = getSystemService(DisplayManager::class.java)
         dm = d
         d.registerDisplayListener(displayCb, handler)
@@ -219,6 +225,7 @@ class IslandService : AccessibilityService(), SensorEventListener {
         Bus.startVoice = {}
         Bus.stopVoice = {}
         Bus.endVoice = {}
+        Clock.onDone = {}
         handler.removeCallbacksAndMessages(null)
         try {
             unregisterReceiver(rx)
@@ -270,7 +277,7 @@ class IslandService : AccessibilityService(), SensorEventListener {
         if (has != phone.value.headphones) {
             phone.value = phone.value.copy(headphones = has)
             if (announce && has) {
-                Bus.flash.value = Flash(System.nanoTime(), Mood.HEADPHONES, L.t("headphones"), L.t("connected"))
+                Bus.flash.value = Flash(System.nanoTime(), Mood.HEADPHONES, L.t("headphones"), L.t("connected"), "headphones")
             }
         }
     }
@@ -287,7 +294,8 @@ class IslandService : AccessibilityService(), SensorEventListener {
                     System.nanoTime(),
                     if (on) Mood.SLEEP else Mood.HAPPY,
                     L.t("dnd"),
-                    if (on) L.t("turned_on") else L.t("turned_off")
+                    if (on) L.t("turned_on") else L.t("turned_off"),
+                    "moon"
                 )
             }
         }
@@ -311,7 +319,41 @@ class IslandService : AccessibilityService(), SensorEventListener {
                 AudioManager.RINGER_MODE_VIBRATE -> L.t("ringer_vibrate")
                 else -> L.t("ringer_silent")
             }
-            Bus.flash.value = Flash(System.nanoTime(), mood, L.t("ringer_title"), sub)
+            val icon = when (m) {
+                AudioManager.RINGER_MODE_NORMAL -> "bell"
+                AudioManager.RINGER_MODE_VIBRATE -> "vib"
+                else -> "mute"
+            }
+            Bus.flash.value = Flash(System.nanoTime(), mood, L.t("ringer_title"), sub, icon)
+        }
+    }
+
+    // Pemasa tamat: kad flash, getaran dan bunyi penggera ringkas (5 saat).
+    private fun timerDone() {
+        Bus.flash.value = Flash(System.nanoTime(), Mood.SURPRISED, L.t("timer"), L.t("timer_done"), "timer")
+        try {
+            val v: Vibrator? = if (Build.VERSION.SDK_INT >= 31) {
+                getSystemService(VibratorManager::class.java)?.defaultVibrator
+            } else {
+                getSystemService(Vibrator::class.java)
+            }
+            v?.vibrate(VibrationEffect.createWaveform(longArrayOf(0L, 400L, 200L, 400L, 200L, 700L), -1))
+        } catch (e: Exception) {
+        }
+        try {
+            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            val r = RingtoneManager.getRingtone(this, uri)
+            if (r != null) {
+                r.play()
+                handler.postDelayed({
+                    try {
+                        r.stop()
+                    } catch (e: Exception) {
+                    }
+                }, 5000L)
+            }
+        } catch (e: Exception) {
         }
     }
 

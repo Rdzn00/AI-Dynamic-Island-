@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 data class Note(
     val id: Long,
     val key: String,
+    val pkg: String,
     val app: String,
     val title: String,
     val text: String,
@@ -39,7 +40,16 @@ data class Media(
     val speed: Float
 )
 
-data class Flash(val id: Long, val mood: Mood, val title: String, val sub: String)
+data class Flash(val id: Long, val mood: Mood, val title: String, val sub: String, val icon: String = "")
+
+// Panggilan yang sedang berjalan (selepas diangkat). start = masa jam dinding (ms).
+data class LiveCall(
+    val key: String,
+    val name: String,
+    val start: Long,
+    val hangup: PendingIntent?,
+    val open: PendingIntent?
+)
 
 enum class Voice { IDLE, LISTENING, RESULT, SENT, ERROR }
 
@@ -48,6 +58,7 @@ object Bus {
     val replyTo = mutableStateOf<Note?>(null)
     val flash = mutableStateOf<Flash?>(null)
     val call = mutableStateOf<CallInfo?>(null)
+    val liveCall = mutableStateOf<LiveCall?>(null)
     val faceId = mutableStateOf(0L)
     val textActive = mutableStateOf(false)
     val voice = mutableStateOf(Voice.IDLE)
@@ -73,6 +84,7 @@ object Bus {
     val bounce = mutableStateOf(1)
     val cardScale = mutableStateOf(100)
     val haptic = mutableStateOf(1)
+    val glow = mutableStateOf(true)
     val ringer = mutableStateOf(2)
     val level = mutableStateOf(0f)
     val torch = mutableStateOf(false)
@@ -92,6 +104,7 @@ object Bus {
         bounce.value = p.getInt("bounce", 1)
         cardScale.value = p.getInt("cardScale", 100)
         haptic.value = p.getInt("haptic", 1)
+        glow.value = p.getBoolean("glow", true)
         blockOn.value = p.getBoolean("block", true)
         blocked.value = (p.getStringSet("blocked", emptySet()) ?: emptySet()).toSet()
         L.lang.value = p.getString("lang", "ms") ?: "ms"
@@ -107,6 +120,7 @@ object Bus {
             .putInt("bounce", bounce.value)
             .putInt("cardScale", cardScale.value)
             .putInt("haptic", haptic.value)
+            .putBoolean("glow", glow.value)
             .putBoolean("block", blockOn.value)
             .putStringSet("blocked", blocked.value)
             .putString("lang", L.lang.value)
