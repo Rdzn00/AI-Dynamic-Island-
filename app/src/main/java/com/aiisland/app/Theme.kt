@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -296,6 +297,72 @@ fun Ico(kind: String, color: Color, size: Dp = 24.dp) {
             "prev" -> {
                 tri(19f, 5f, 9f, 12f, 19f, 19f)
                 bar(4f, 5f, 3f, 14f)
+            }
+            "phone", "hangup" -> {
+                // Gagang telefon; "hangup" diputar 135 darjah seperti butang tamat iOS.
+                val p = Path()
+                p.moveTo(6.6f * s, 3.5f * s)
+                p.lineTo(9.4f * s, 3.5f * s)
+                p.lineTo(10.6f * s, 8.2f * s)
+                p.lineTo(8.6f * s, 10.2f * s)
+                p.cubicTo(9.8f * s, 12.6f * s, 11.4f * s, 14.2f * s, 13.8f * s, 15.4f * s)
+                p.lineTo(15.8f * s, 13.4f * s)
+                p.lineTo(20.5f * s, 14.6f * s)
+                p.lineTo(20.5f * s, 17.4f * s)
+                p.cubicTo(20.5f * s, 19.2f * s, 19.2f * s, 20.5f * s, 17.4f * s, 20.5f * s)
+                p.cubicTo(10f * s, 20f * s, 4f * s, 14f * s, 3.5f * s, 6.6f * s)
+                p.cubicTo(3.5f * s, 4.8f * s, 4.8f * s, 3.5f * s, 6.6f * s, 3.5f * s)
+                p.close()
+                if (kind == "hangup") {
+                    rotate(135f, Offset(12f * s, 12f * s)) {
+                        drawPath(p, color)
+                    }
+                } else {
+                    drawPath(p, color)
+                }
+            }
+            "timer" -> {
+                drawCircle(color, 8f * s, Offset(12f * s, 13.5f * s), style = st)
+                line(12f, 13.5f, 12f, 9f)
+                line(12f, 13.5f, 15f, 15.5f)
+                line(10f, 2.5f, 14f, 2.5f)
+                line(12f, 2.5f, 12f, 5.5f)
+            }
+            "stopwatch" -> {
+                drawCircle(color, 8f * s, Offset(12f * s, 13.5f * s), style = st)
+                line(12f, 13.5f, 15.5f, 10f)
+                line(10f, 2.5f, 14f, 2.5f)
+                line(12f, 2.5f, 12f, 5.5f)
+                line(18.5f, 5.5f, 20f, 7f)
+            }
+            "close" -> {
+                line(6f, 6f, 18f, 18f)
+                line(18f, 6f, 6f, 18f)
+            }
+            "plus" -> {
+                line(12f, 5f, 12f, 19f)
+                line(5f, 12f, 19f, 12f)
+            }
+            "headphones" -> {
+                val p = Path()
+                p.moveTo(4f * s, 15f * s)
+                p.lineTo(4f * s, 12f * s)
+                p.cubicTo(4f * s, 7f * s, 7.5f * s, 4f * s, 12f * s, 4f * s)
+                p.cubicTo(16.5f * s, 4f * s, 20f * s, 7f * s, 20f * s, 12f * s)
+                p.lineTo(20f * s, 15f * s)
+                drawPath(p, color, style = st)
+                rect(3f, 14f, 4.5f, 7f, 1.5f)
+                rect(16.5f, 14f, 4.5f, 7f, 1.5f)
+            }
+            "moon" -> {
+                val p = Path()
+                p.moveTo(15f * s, 3.5f * s)
+                p.cubicTo(9f * s, 3.5f * s, 4.5f * s, 7.5f * s, 4.5f * s, 13f * s)
+                p.cubicTo(4.5f * s, 18f * s, 8.5f * s, 20.5f * s, 13f * s, 20.5f * s)
+                p.cubicTo(16.5f * s, 20.5f * s, 19f * s, 18.5f * s, 20.5f * s, 16f * s)
+                p.cubicTo(14f * s, 17f * s, 10f * s, 10f * s, 15f * s, 3.5f * s)
+                p.close()
+                drawPath(p, color)
             }
             else -> {}
         }

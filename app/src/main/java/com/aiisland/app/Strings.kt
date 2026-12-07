@@ -135,7 +135,16 @@ object L {
         "mood_dance" to "Menari",
         "mood_energy" to "Bertenaga",
         "mood_headphones" to "Fon kepala",
-        "mood_party" to "Raikan!"
+        "mood_party" to "Raikan!",
+        "timer" to "Pemasa",
+        "stopwatch" to "Jam randik",
+        "timer_done" to "Masa tamat!",
+        "pick_timer" to "Set pemasa",
+        "min_short" to "{0} min",
+        "call_ongoing" to "Dalam panggilan",
+        "low_battery" to "Bateri lemah",
+        "now" to "sekarang",
+        "glow" to "Cahaya tepi kapsul"
     )
 
     private val en = mapOf(
@@ -268,7 +277,16 @@ object L {
         "mood_dance" to "Dancing",
         "mood_energy" to "Energised",
         "mood_headphones" to "Headphones",
-        "mood_party" to "Party!"
+        "mood_party" to "Party!",
+        "timer" to "Timer",
+        "stopwatch" to "Stopwatch",
+        "timer_done" to "Time's up!",
+        "pick_timer" to "Set a timer",
+        "min_short" to "{0} min",
+        "call_ongoing" to "On call",
+        "low_battery" to "Low battery",
+        "now" to "now",
+        "glow" to "Capsule edge glow"
     )
 
     private val zh = mapOf(
@@ -401,7 +419,16 @@ object L {
         "mood_dance" to "跳舞",
         "mood_energy" to "充满能量",
         "mood_headphones" to "戴耳机",
-        "mood_party" to "庆祝！"
+        "mood_party" to "庆祝！",
+        "timer" to "计时器",
+        "stopwatch" to "秒表",
+        "timer_done" to "时间到！",
+        "pick_timer" to "设置计时",
+        "min_short" to "{0}分",
+        "call_ongoing" to "通话中",
+        "low_battery" to "电量低",
+        "now" to "现在",
+        "glow" to "胶囊边缘光"
     )
 
     fun t(k: String, vararg a: String): String {
