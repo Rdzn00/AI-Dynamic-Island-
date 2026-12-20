@@ -11,8 +11,8 @@ android {
         applicationId = "com.aiisland.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 90
-        versionName = "0.9.0"
+        versionCode = 100
+        versionName = "1.0.0"
     }
     signingConfigs {
         getByName("debug") {

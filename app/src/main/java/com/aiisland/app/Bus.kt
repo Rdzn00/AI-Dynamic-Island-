@@ -121,6 +121,8 @@ object Bus {
     val torch = mutableStateOf(false)
     val preview = mutableStateOf(0L)
 
+    // true = tetingkap besar (kad terbuka), false = tetingkap kapsul. Saiz tetap semasa animasi.
+    val bigWin = mutableStateOf(false)
     val islandOn = mutableStateOf(true)
     val offX = mutableStateOf(0)
     val offY = mutableStateOf(8)

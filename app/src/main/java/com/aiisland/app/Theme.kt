@@ -1,6 +1,7 @@
 package com.aiisland.app
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -38,6 +39,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -350,6 +352,41 @@ fun Ico(kind: String, color: Color, size: Dp = 24.dp) {
                 poly(false, 15f, 4.5f, 19f, 8.5f, 15f, 12.5f)
             }
             "check" -> poly(false, 5f, 12.5f, 10f, 17.5f, 19f, 7f)
+            "refresh" -> {
+                val p = Path()
+                p.addArc(androidx.compose.ui.geometry.Rect(4f * s, 4f * s, 20f * s, 20f * s), -30f, -300f)
+                drawPath(p, color, style = st)
+                poly(false, 20f, 4f, 20f, 9.5f, 14.5f, 9.5f)
+            }
+            "star" -> {
+                val p = Path()
+                for (k in 0 until 10) {
+                    val r = if (k % 2 == 0) 9.5f else 4.2f
+                    val ang = -1.5707964f + k * 0.62831855f
+                    val x = (12f + r * cos(ang)) * s
+                    val y = (12.5f + r * sin(ang)) * s
+                    if (k == 0) p.moveTo(x, y) else p.lineTo(x, y)
+                }
+                p.close()
+                drawPath(p, color)
+            }
+            "info" -> {
+                drawCircle(color, 9.5f * s, Offset(12f * s, 12f * s), style = st)
+                line(12f, 11f, 12f, 16.5f)
+                drawCircle(color, 1.3f * s, Offset(12f * s, 7.6f * s))
+            }
+            "github" -> {
+                drawCircle(color, 9.5f * s, Offset(12f * s, 12f * s), style = st)
+                val p = Path()
+                p.moveTo(9.5f * s, 20.5f * s)
+                p.lineTo(9.5f * s, 17f * s)
+                p.cubicTo(6.5f * s, 17f * s, 6f * s, 14.5f * s, 6f * s, 12.5f * s)
+                p.cubicTo(6f * s, 9f * s, 8f * s, 7.5f * s, 12f * s, 7.5f * s)
+                p.cubicTo(16f * s, 7.5f * s, 18f * s, 9f * s, 18f * s, 12.5f * s)
+                p.cubicTo(18f * s, 14.5f * s, 17.5f * s, 17f * s, 14.5f * s, 17f * s)
+                p.lineTo(14.5f * s, 20.5f * s)
+                drawPath(p, color, style = st)
+            }
             "close" -> {
                 line(6f, 6f, 18f, 18f)
                 line(18f, 6f, 6f, 18f)
@@ -384,40 +421,46 @@ fun Ico(kind: String, color: Color, size: Dp = 24.dp) {
     }
 }
 
+// Bar navigasi terapung: tab aktif jadi pil mint dengan nama, yang lain ikon sahaja.
 @Composable
 fun TabBar(tab: Int, onTab: (Int) -> Unit) {
     val items = listOf(
         "home" to L.t("tab_menu"),
         "chat" to L.t("tab_chat"),
-        "tools" to L.t("tab_tools"),
+        "app" to L.t("tab_tools"),
         "gear" to L.t("tab_settings")
     )
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-            .glass(Color.White, Color.White, 28.dp)
-            .padding(vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceAround
+            .padding(horizontal = 20.dp, vertical = 14.dp)
+            .height(64.dp)
+            .clip(RoundedCornerShape(32.dp))
+            .background(Color(0xEB16181E))
+            .border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(32.dp))
+            .padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
         items.forEachIndexed { i, item ->
             val on = i == tab
-            val col by animateColorAsState(if (on) C.Cyan else C.Soft, tween(250), label = "tabColor")
-            Column(
+            val bg by animateColorAsState(if (on) Color(0xFF7CF0C8) else Color.Transparent, tween(250), label = "tabBg")
+            val fg by animateColorAsState(if (on) Color(0xFF05140F) else Color(0xFF9097A3), tween(250), label = "tabFg")
+            Row(
                 Modifier
-                    .weight(1f)
-                    .clickable { onTab(i) },
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(bg)
+                    .clickable { onTab(i) }
+                    .animateContentSize(spring(dampingRatio = 0.8f, stiffness = 380f))
+                    .padding(horizontal = if (on) 18.dp else 13.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Ico(item.first, col, 26.dp)
-                Text(item.second, color = col, fontSize = 11.sp, maxLines = 1)
-                Box(
-                    Modifier
-                        .padding(top = 3.dp)
-                        .size(5.dp)
-                        .clip(CircleShape)
-                        .background(if (on) C.Cyan else Color.Transparent)
-                )
+                Ico(item.first, fg, 22.dp)
+                if (on) {
+                    Box(Modifier.size(8.dp))
+                    Text(item.second, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
             }
         }
     }
