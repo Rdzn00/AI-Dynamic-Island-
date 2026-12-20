@@ -1,13 +1,14 @@
 # Changelog
 
-## v0.9.0 (versionCode 90)
+## v0.9.0 (versionCode 90) · 2026-12-20
 - **Muat turun / progress** (baru): mana-mana notifikasi dengan bar progress (1DM, ADM, Play Store, upload WhatsApp) jadi aktiviti hidup: cincin biru + peratus dalam kapsul; kad dengan ikon app, nama fail, bar dan butiran; tanda betul hijau "Siap" bila tamat.
 - **Navigasi Google Maps / Waze** (baru): anak panah belok (dari Maps) + jarak dalam kapsul; kad dengan arahan, masa tiba dan butang Tamat/Buka. Kembang sekejap bila navigasi bermula.
 - **Tetapan > Aktiviti hidup**: suis hidup/mati untuk panggilan, pemasa, muzik, cas, muat turun dan navigasi.
 - **Tetapan > Cuba kad**: lihat terus setiap kad (panggilan palsu, pemasa 10 s, notifikasi, flash senyap, muat turun, Maps).
 - Keutamaan kapsul: panggilan > navigasi > pemasa > muat turun > muzik > cas.
+- Workflow: bila release GitHub diterbitkan, APK (`Mochi_Dynamic_Island.apk`) dilampirkan secara automatik.
 
-## v0.8.0 (versionCode 80)
+## v0.8.0 (versionCode 80) · 2026-12-07
 Reka bentuk semula gaya iOS Dynamic Island dengan kelainan Mochi.
 
 - **Kapsul aktiviti hidup**: kapsul melebar bila ada aktiviti; kiri ikon (gagang hijau, cincin pemasa oren, kulit album), kanan nilai (masa panggilan, baki pemasa, gelombang muzik). Bila tiada aktiviti, robot Mochi kekal di kiri.
@@ -23,6 +24,6 @@ Reka bentuk semula gaya iOS Dynamic Island dengan kelainan Mochi.
 - **Kelainan Mochi**: cahaya tepi berdenyut ikut warna aktiviti (Tetapan > Kapsul & Kad > Cahaya tepi).
 - Kebenaran baru: `VIBRATE`, `USE_EXACT_ALARM` (penggera pemasa tepat).
 
-## v0.7.0 (versionCode 70)
+## v0.7.0 (versionCode 70) · 2026-12-04
 - Tandatangan APK dikunci pada `signing/debug.keystore` dalam Gradle; workflow cetak SHA-256 untuk semakan.
 - `quadraticBezierTo` (lapuk) ditukar ke `quadraticTo`.
