@@ -12,8 +12,11 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import androidx.core.graphics.drawable.toBitmap
 
 class NotificationService : NotificationListenerService() {
     private var ctrl: MediaController? = null
@@ -23,6 +26,10 @@ class NotificationService : NotificationListenerService() {
 
     private val answerWords = listOf("answer", "accept", "angkat", "jawab", "terima", "接听")
     private val declineWords = listOf("decline", "reject", "tolak", "dismiss", "拒绝", "拒接")
+    private val handler = Handler(Looper.getMainLooper())
+    private val navPkgs = setOf("com.google.android.apps.maps", "com.waze", "com.google.android.apps.mapslite")
+    private val endWords = listOf("exit", "end", "stop", "tamat", "keluar", "henti", "退出", "结束")
+    private val distRx = Regex("""^\s*\d+([.,]\d+)?\s*(m|km|ft|mi|yd|meter|米|公里)\b.*""", RegexOption.IGNORE_CASE)
     private val hangWords = listOf("hang up", "hangup", "end call", "tamat", "letak", "putus", "挂断", "结束")
 
     private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { list ->
@@ -76,6 +83,8 @@ class NotificationService : NotificationListenerService() {
         Bus.media.value = null
         Bus.call.value = null
         Bus.liveCall.value = null
+        Bus.progress.value = null
+        Bus.nav.value = null
         Bus.dismissNote = {}
         Bus.sendReply = { _, _ -> false }
     }
@@ -226,6 +235,76 @@ class NotificationService : NotificationListenerService() {
         if (c != null && c.key == s.key) Bus.call.value = null
         val lc = Bus.liveCall.value
         if (lc != null && lc.key == s.key) Bus.liveCall.value = null
+        val nv = Bus.nav.value
+        if (nv != null && nv.key == s.key) Bus.nav.value = null
+        val pr = Bus.progress.value
+        if (pr != null && pr.key == s.key && !pr.done) finishProgress(pr)
+    }
+
+    // Progress tamat: tunjuk "Siap" sekejap, kemudian buang dari kapsul.
+    private fun finishProgress(p: Progress) {
+        Bus.progress.value = p.copy(pct = 100, indeterminate = false, done = true)
+        handler.postDelayed({
+            val cur = Bus.progress.value
+            if (cur != null && cur.key == p.key && cur.done) Bus.progress.value = null
+        }, 2600L)
+    }
+
+    private fun handleNav(s: StatusBarNotification, n: Notification, extras: Bundle) {
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().trim()
+        val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty().trim()
+        val sub = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty().trim()
+        var dist = ""
+        var instr = title
+        if (distRx.matches(title)) {
+            dist = title
+            instr = text
+        } else if (distRx.matches(text)) {
+            dist = text
+        }
+        // Jarak kadang-kadang bercampur dengan arahan ("200 m · Belok kanan"): ambil bahagian pertama.
+        if (dist.contains("·")) {
+            val parts = dist.split("·")
+            dist = parts[0].trim()
+            if (instr.isEmpty()) instr = parts.drop(1).joinToString("·").trim()
+        }
+        val eta = if (sub.isNotEmpty()) sub else if (instr != text && dist != text) text else ""
+        val arrow = try {
+            n.getLargeIcon()?.loadDrawable(this)?.toBitmap(96, 96)
+        } catch (e: Exception) {
+            null
+        }
+        var end: PendingIntent? = null
+        val acts = n.actions
+        if (acts != null) {
+            for (a in acts) {
+                val t = a.title?.toString()?.lowercase().orEmpty()
+                if (end == null && endWords.any { t.contains(it) }) end = a.actionIntent
+            }
+        }
+        Bus.nav.value = Nav(s.key, s.packageName, dist, instr, eta, arrow, n.contentIntent, end)
+    }
+
+    // Kembalikan true jika notifikasi ini ialah progress (dan sudah diurus).
+    private fun handleProgress(s: StatusBarNotification, n: Notification, extras: Bundle): Boolean {
+        val max = extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0)
+        val indet = extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
+        if (max <= 0 && !indet) {
+            val cur = Bus.progress.value
+            if (cur != null && cur.key == s.key && !cur.done) finishProgress(cur)
+            return false
+        }
+        val prog = extras.getInt(Notification.EXTRA_PROGRESS, 0)
+        val pct = if (max > 0) (prog * 100L / max).toInt().coerceIn(0, 100) else 0
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        val p = Progress(s.key, s.packageName, label(s.packageName), title, text, pct, indet && max <= 0, false, n.contentIntent)
+        if (!indet && max > 0 && prog >= max) {
+            finishProgress(p)
+        } else {
+            Bus.progress.value = p
+        }
+        return true
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
@@ -238,6 +317,13 @@ class NotificationService : NotificationListenerService() {
             return
         }
         if (Bus.blockOn.value && s.packageName in Bus.blocked.value) return
+        if (n.category == Notification.CATEGORY_NAVIGATION || (s.packageName in navPkgs && s.isOngoing)) {
+            handleNav(s, n, extras)
+            return
+        }
+        if (n.category != Notification.CATEGORY_TRANSPORT && !extras.containsKey(Notification.EXTRA_MEDIA_SESSION)) {
+            if (handleProgress(s, n, extras)) return
+        }
         if (s.isOngoing) return
         if ((n.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
         if (n.category == Notification.CATEGORY_TRANSPORT) return

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -146,7 +147,7 @@ private fun Header(active: Boolean) {
             Robot(if (active) Mood.HAPPY else Mood.SLEEPY, 72.dp)
         }
         Spacer(Modifier.height(10.dp))
-        Text("Mochi Dynamic Island v0.8.0", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        Text("Mochi Dynamic Island v0.9.0", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
         Text(L.t("home_sub"), color = C.Soft, fontSize = 13.sp)
     }
 }
@@ -628,6 +629,128 @@ private fun CapsuleCard() {
 }
 
 @Composable
+private fun LiveCard() {
+    val ctx = LocalContext.current
+    val off by Bus.liveOff
+    val rows = listOf(
+        Triple("call", L.t("live_call"), Color(0xFF30D158)),
+        Triple("clock", L.t("live_clock"), Color(0xFFFF9F0A)),
+        Triple("music", L.t("live_music"), Color(0xFFFF6B6B)),
+        Triple("charge", L.t("live_charge"), C.Mint),
+        Triple("dl", L.t("live_dl"), Color(0xFF64D2FF)),
+        Triple("nav", L.t("live_nav"), Color(0xFF34C759))
+    )
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .glass(C.Mint, C.Cyan, 24.dp)
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Ico("wave", C.Mint, 26.dp)
+            Spacer(Modifier.width(10.dp))
+            Text(L.t("live_title"), color = C.Mint, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Text(L.t("live_desc"), color = Color(0xFFD7DEE8), fontSize = 14.sp)
+        for (r in rows) {
+            val on = r.first !in off
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(30.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(r.third.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(r.third)
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Text(r.second, color = Color.White, fontSize = 15.sp, maxLines = 1)
+                if (r.first == "dl" || r.first == "nav") {
+                    Spacer(Modifier.width(6.dp))
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(C.Mint)
+                            .padding(horizontal = 5.dp, vertical = 1.dp)
+                    ) {
+                        Text(L.t("new_badge"), color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                MochiSwitch(on) { v ->
+                    Bus.liveOff.value = if (v) off - r.first else off + r.first
+                    Bus.save(ctx)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TestCard() {
+    val ctx = LocalContext.current
+    val items = listOf(
+        Triple("call", L.t("test_call"), Color(0xFF30D158)),
+        Triple("timer", L.t("test_timer"), Color(0xFFFF9F0A)),
+        Triple("note", L.t("test_note"), Color(0xFF25D366)),
+        Triple("flash", L.t("test_flash"), Color(0xFFFF453A)),
+        Triple("dl", L.t("test_dl"), Color(0xFF64D2FF)),
+        Triple("nav", L.t("test_nav"), Color(0xFF34C759))
+    )
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .glass(C.Purple, C.Purple, 24.dp)
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Ico("scan", C.Purple, 26.dp)
+            Spacer(Modifier.width(10.dp))
+            Text(L.t("test_title"), color = C.Purple, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Text(L.t("test_desc"), color = Color(0xFFD7DEE8), fontSize = 14.sp)
+        for (row in items.chunked(3)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (t in row) {
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .glass(t.third, t.third, 16.dp)
+                            .clickable { Tests.run(ctx, t.first) }
+                            .padding(vertical = 12.dp, horizontal = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            Modifier
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(t.third)
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            t.second,
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun SettingScreen(
     svcOn: Boolean,
     notifOn: Boolean,
@@ -648,6 +771,8 @@ fun SettingScreen(
         LanguageCard()
         CalibratorCard()
         CapsuleCard()
+        LiveCard()
+        TestCard()
         Text(L.t("perms"), color = C.Soft, fontSize = 14.sp)
         SetupRow(L.t("perm_island"), svcOn, L.t("btn_enable"), onAccess)
         SetupRow(L.t("perm_notif"), notifOn, L.t("btn_give"), onNotif)
