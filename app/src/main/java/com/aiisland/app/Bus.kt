@@ -51,6 +51,31 @@ data class LiveCall(
     val open: PendingIntent?
 )
 
+// Notifikasi dengan bar progress (muat turun / upload / pasang).
+data class Progress(
+    val key: String,
+    val pkg: String,
+    val app: String,
+    val title: String,
+    val text: String,
+    val pct: Int,
+    val indeterminate: Boolean,
+    val done: Boolean,
+    val open: PendingIntent?
+)
+
+// Navigasi (Google Maps / Waze): jarak, arahan, masa tiba, gambar anak panah.
+data class Nav(
+    val key: String,
+    val pkg: String,
+    val dist: String,
+    val instr: String,
+    val eta: String,
+    val arrow: Bitmap?,
+    val open: PendingIntent?,
+    val end: PendingIntent?
+)
+
 enum class Voice { IDLE, LISTENING, RESULT, SENT, ERROR }
 
 object Bus {
@@ -59,6 +84,12 @@ object Bus {
     val flash = mutableStateOf<Flash?>(null)
     val call = mutableStateOf<CallInfo?>(null)
     val liveCall = mutableStateOf<LiveCall?>(null)
+    val progress = mutableStateOf<Progress?>(null)
+    val nav = mutableStateOf<Nav?>(null)
+
+    // Aktiviti hidup yang dimatikan pengguna: call, clock, music, charge, dl, nav.
+    val liveOff = mutableStateOf<Set<String>>(emptySet())
+    fun liveOn(k: String): Boolean = k !in liveOff.value
     val faceId = mutableStateOf(0L)
     val textActive = mutableStateOf(false)
     val voice = mutableStateOf(Voice.IDLE)
@@ -105,6 +136,7 @@ object Bus {
         cardScale.value = p.getInt("cardScale", 100)
         haptic.value = p.getInt("haptic", 1)
         glow.value = p.getBoolean("glow", true)
+        liveOff.value = (p.getStringSet("liveOff", emptySet()) ?: emptySet()).toSet()
         blockOn.value = p.getBoolean("block", true)
         blocked.value = (p.getStringSet("blocked", emptySet()) ?: emptySet()).toSet()
         L.lang.value = p.getString("lang", "ms") ?: "ms"
@@ -121,6 +153,7 @@ object Bus {
             .putInt("cardScale", cardScale.value)
             .putInt("haptic", haptic.value)
             .putBoolean("glow", glow.value)
+            .putStringSet("liveOff", liveOff.value)
             .putBoolean("block", blockOn.value)
             .putStringSet("blocked", blocked.value)
             .putString("lang", L.lang.value)

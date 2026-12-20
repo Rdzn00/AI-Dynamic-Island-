@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -54,6 +55,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -79,10 +81,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class Mode { SMALL, INFO, NOTE, VOICE, MUSIC, CHARGE, FLASH, CALL, FACE, CLOCK, PICK, LIVECALL }
+private enum class Mode { SMALL, INFO, NOTE, VOICE, MUSIC, CHARGE, FLASH, CALL, FACE, CLOCK, PICK, LIVECALL, PROGRESS, NAV }
 
 // Aktiviti hidup yang duduk dalam kapsul (macam Live Activities iOS).
-private enum class Live { CALL, CLOCK, MUSIC, CHARGE }
+private enum class Live { CALL, NAV, CLOCK, PROGRESS, MUSIC, CHARGE }
 
 private val Soft = Color(0xFF9AA3B2)
 private val Sub = Color(0xFF8E8E93)
@@ -173,6 +175,9 @@ fun Island(phone: Phone) {
     val call by Bus.call
     val liveCall by Bus.liveCall
     val clock by Clock.state
+    val progress by Bus.progress
+    val nav by Bus.nav
+    val liveOff by Bus.liveOff
     val faceId by Bus.faceId
     val textActive by Bus.textActive
     val voice by Bus.voice
@@ -251,7 +256,7 @@ fun Island(phone: Phone) {
     }
     LaunchedEffect(media?.title) {
         val md = media
-        if (mseen && md != null && md.playing && md.title.isNotEmpty()) {
+        if (mseen && md != null && md.playing && md.title.isNotEmpty() && Bus.liveOn("music")) {
             focus = Live.MUSIC
             open = true
             activity += 1
@@ -274,7 +279,7 @@ fun Island(phone: Phone) {
     LaunchedEffect(chargeKey) {
         if (chargeKey == 0) {
             chargeShow = false
-        } else if (seen) {
+        } else if (seen && Bus.liveOn("charge")) {
             chargeShow = true
             open = true
             activity += 1
@@ -313,9 +318,19 @@ fun Island(phone: Phone) {
             close()
         }
     }
+    // Navigasi baru bermula: kembang sekejap macam iOS.
+    LaunchedEffect(nav?.key) {
+        if (nav != null && Bus.liveOn("nav") && !open) {
+            focus = Live.NAV
+            open = true
+            activity += 1
+        }
+    }
     // Aktiviti yang sedang dibuka sudah tamat: kecutkan semula tanpa padam flash.
-    LaunchedEffect(clock == null, liveCall?.key) {
-        if ((focus == Live.CLOCK && clock == null) || (focus == Live.CALL && liveCall == null)) {
+    LaunchedEffect(clock == null, liveCall?.key, nav?.key, progress == null) {
+        if ((focus == Live.CLOCK && clock == null) || (focus == Live.CALL && liveCall == null) ||
+            (focus == Live.NAV && nav == null) || (focus == Live.PROGRESS && progress == null)
+        ) {
             focus = null
             if (Bus.flash.value == null && idle() && !chargeShow && !faceShow) open = false
         }
@@ -344,13 +359,18 @@ fun Island(phone: Phone) {
     val lc = liveCall
     val ck = clock
     val md = media
+    val pr = progress
+    val nv = nav
+    val off = liveOff
 
     // Senarai aktiviti hidup ikut keutamaan. Leret kapsul untuk tukar yang pertama & kedua.
-    val acts = ArrayList<Live>(4)
-    if (lc != null) acts.add(Live.CALL)
-    if (ck != null) acts.add(Live.CLOCK)
-    if (md != null && md.playing) acts.add(Live.MUSIC)
-    if (phone.charging) acts.add(Live.CHARGE)
+    val acts = ArrayList<Live>(6)
+    if (lc != null && "call" !in off) acts.add(Live.CALL)
+    if (nv != null && "nav" !in off) acts.add(Live.NAV)
+    if (ck != null && "clock" !in off) acts.add(Live.CLOCK)
+    if (pr != null && "dl" !in off) acts.add(Live.PROGRESS)
+    if (md != null && md.playing && "music" !in off) acts.add(Live.MUSIC)
+    if (phone.charging && "charge" !in off) acts.add(Live.CHARGE)
     if (swap && acts.size >= 2) {
         val t = acts[0]
         acts[0] = acts[1]
@@ -389,6 +409,8 @@ fun Island(phone: Phone) {
         picking -> Mode.PICK
         focus == Live.CALL && lc != null -> Mode.LIVECALL
         focus == Live.CLOCK && ck != null -> Mode.CLOCK
+        focus == Live.NAV && nv != null -> Mode.NAV
+        focus == Live.PROGRESS && pr != null -> Mode.PROGRESS
         focus == Live.CHARGE && phone.charging -> Mode.CHARGE
         focus == Live.MUSIC && md != null && !forceInfo -> Mode.MUSIC
         else -> Mode.INFO
@@ -417,6 +439,8 @@ fun Island(phone: Phone) {
         Mode.CLOCK -> 92f
         Mode.PICK -> 128f
         Mode.LIVECALL -> 88f
+        Mode.PROGRESS -> 132f
+        Mode.NAV -> 156f
     }
     val slim = mode == Mode.SMALL || mode == Mode.FLASH
     val k = when (mode) {
@@ -454,6 +478,8 @@ fun Island(phone: Phone) {
         Mode.SMALL -> when (primary) {
             Live.CALL -> Green
             Live.CLOCK -> Orange
+            Live.NAV -> Green
+            Live.PROGRESS -> if (pr != null && pr.done) Green else Sky
             Live.MUSIC -> if (md != null) Color(md.accent) else Mint
             else -> Mint
         }
@@ -461,6 +487,8 @@ fun Island(phone: Phone) {
         Mode.MUSIC -> if (md != null) Color(md.accent) else Mint
         Mode.CALL, Mode.LIVECALL -> Green
         Mode.CLOCK, Mode.PICK -> Orange
+        Mode.NAV -> Green
+        Mode.PROGRESS -> if (pr != null && pr.done) Green else Sky
         else -> Mint
     }
     val glowTarget = if (!glowOn) 0f else when (mode) {
@@ -541,7 +569,7 @@ fun Island(phone: Phone) {
                             } else {
                                 val p = primaryNow.value
                                 focus = when (p) {
-                                    Live.CALL, Live.CLOCK, Live.MUSIC -> p
+                                    Live.CALL, Live.CLOCK, Live.MUSIC, Live.NAV, Live.PROGRESS -> p
                                     else -> if (Bus.media.value != null) Live.MUSIC else null
                                 }
                                 open = true
@@ -575,7 +603,7 @@ fun Island(phone: Phone) {
                                     val far = abs(dragX.value) > 140f || dragY.value < -90f
                                     if (far && open && Bus.call.value == null) {
                                         val n = Bus.note.value
-                                        if (n != null) Bus.dismissNote(n)
+                                        if (n != null && n.key != Tests.KEY) Bus.dismissNote(n)
                                         close()
                                         dragX.snapTo(0f)
                                         dragY.snapTo(0f)
@@ -614,7 +642,7 @@ fun Island(phone: Phone) {
                         .fillMaxSize()
                         .graphicsLayer { alpha = pillAlpha }
                 ) {
-                    Compact(primary, mood, phone, md, ck, lc, ph)
+                    Compact(primary, mood, phone, md, ck, lc, pr, nv, ph)
                 }
             }
             // Kad besar: dilukis pada saiz asas, kemudian diskalakan seiring kad (liquid).
@@ -635,6 +663,8 @@ fun Island(phone: Phone) {
                         Mode.FACE -> FaceIdLayout()
                         Mode.FLASH -> if (fl != null) FlashLayout(fl, mood, bh)
                         Mode.LIVECALL -> if (lc != null) LiveCallLayout(lc, mood, phone.tilt)
+                        Mode.PROGRESS -> if (pr != null) ProgressLayout(pr)
+                        Mode.NAV -> if (nv != null) NavLayout(nv)
                         Mode.CLOCK -> if (ck != null) {
                             ClockLayout(ck, { activity += 1 }) {
                                 Clock.cancel()
@@ -770,7 +800,7 @@ fun Island(phone: Phone) {
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    BubbleContent(sec, md, ck, phone, ph)
+                    BubbleContent(sec, md, ck, pr, nv, phone, ph)
                 }
             }
         }
@@ -779,7 +809,17 @@ fun Island(phone: Phone) {
 
 // Isi kapsul kecil: kiri = ikon aktiviti (atau robot), kanan = nilai (masa, gelombang, cas).
 @Composable
-private fun Compact(kind: Live?, mood: Mood, phone: Phone, md: Media?, ck: ClockState?, lc: LiveCall?, ph: Int) {
+private fun Compact(
+    kind: Live?,
+    mood: Mood,
+    phone: Phone,
+    md: Media?,
+    ck: ClockState?,
+    lc: LiveCall?,
+    pr: Progress?,
+    nv: Nav?,
+    ph: Int
+) {
     val lead = (ph - 12).coerceAtLeast(16)
     Box(Modifier.fillMaxSize()) {
         Box(
@@ -799,6 +839,10 @@ private fun Compact(kind: Live?, mood: Mood, phone: Phone, md: Media?, ck: Clock
                 }
             } else if (kind == Live.CLOCK && ck != null) {
                 ClockGlyph(ck, lead.dp)
+            } else if (kind == Live.PROGRESS && pr != null) {
+                ProgressGlyph(pr, lead.dp)
+            } else if (kind == Live.NAV && nv != null) {
+                NavArrow(nv, lead.dp, 8.dp)
             } else if (kind == Live.MUSIC && md != null && md.art != null) {
                 ArtThumb(md, lead.dp, 7.dp)
             } else {
@@ -814,6 +858,27 @@ private fun Compact(kind: Live?, mood: Mood, phone: Phone, md: Media?, ck: Clock
                 CallTime(lc, 14.sp)
             } else if (kind == Live.CLOCK && ck != null) {
                 ClockTime(ck, 14.sp)
+            } else if (kind == Live.PROGRESS && pr != null) {
+                Text(
+                    progressText(pr),
+                    color = if (pr.done) Green else Sky,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false,
+                    style = Tnum
+                )
+            } else if (kind == Live.NAV && nv != null) {
+                Text(
+                    nv.dist.ifEmpty { nv.instr },
+                    color = Green,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = Tnum,
+                    modifier = Modifier.widthIn(max = 76.dp)
+                )
             } else if (kind == Live.MUSIC && md != null) {
                 Equalizer(md.playing, 14.dp, Color(md.accent))
             } else if (kind == Live.CHARGE) {
@@ -832,12 +897,16 @@ private fun Compact(kind: Live?, mood: Mood, phone: Phone, md: Media?, ck: Clock
 }
 
 @Composable
-private fun BubbleContent(kind: Live?, md: Media?, ck: ClockState?, phone: Phone, d: Int) {
+private fun BubbleContent(kind: Live?, md: Media?, ck: ClockState?, pr: Progress?, nv: Nav?, phone: Phone, d: Int) {
     val inner = (d - 10).coerceAtLeast(14)
     if (kind == Live.CALL) {
         Ico("phone", Green, (d * 0.5f).dp)
     } else if (kind == Live.CLOCK && ck != null) {
         ClockGlyph(ck, inner.dp)
+    } else if (kind == Live.PROGRESS && pr != null) {
+        ProgressGlyph(pr, inner.dp)
+    } else if (kind == Live.NAV && nv != null) {
+        NavArrow(nv, inner.dp, (inner / 2).dp)
     } else if (kind == Live.MUSIC && md != null) {
         if (md.art != null) {
             ArtThumb(md, inner.dp, (inner / 2).dp)
@@ -918,6 +987,206 @@ private fun CallTime(lc: LiveCall, size: TextUnit) {
         softWrap = false,
         style = Tnum
     )
+}
+
+private fun progressText(pr: Progress): String {
+    return if (pr.done) L.t("dl_done") else if (pr.indeterminate) "…" else "${pr.pct}%"
+}
+
+@Composable
+private fun Spinner(color: Color, d: Dp) {
+    val a by rememberInfiniteTransition(label = "spin").animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(1000, easing = LinearEasing)),
+        label = "spinA"
+    )
+    Canvas(
+        Modifier
+            .size(d)
+            .graphicsLayer { rotationZ = a }
+    ) {
+        val sw = this.size.minDimension * 0.11f
+        val inset = sw / 2f
+        val box = Size(this.size.width - sw, this.size.height - sw)
+        drawArc(color.copy(alpha = 0.22f), 0f, 360f, false, Offset(inset, inset), box, style = Stroke(sw))
+        drawArc(color, 0f, 100f, false, Offset(inset, inset), box, style = Stroke(sw, cap = StrokeCap.Round))
+    }
+}
+
+// Cincin progress (muat turun) dengan anak panah, atau tanda betul bila siap.
+@Composable
+private fun ProgressGlyph(pr: Progress, d: Dp) {
+    val col = if (pr.done) Green else Sky
+    val f by animateFloatAsState(pr.pct / 100f, tween(400), label = "pring")
+    Box(Modifier.size(d), contentAlignment = Alignment.Center) {
+        if (pr.indeterminate) Spinner(col, d) else Ring(f, col, d)
+        Ico(if (pr.done) "check" else "down", col, d * 0.5f)
+    }
+}
+
+// Anak panah navigasi: gambar dari Maps (diwarnakan hitam) atas petak hijau.
+@Composable
+private fun NavArrow(nv: Nav, d: Dp, r: Dp) {
+    val img = remember(nv.arrow) { nv.arrow?.asImageBitmap() }
+    Box(
+        Modifier
+            .size(d)
+            .clip(RoundedCornerShape(r))
+            .background(Green),
+        contentAlignment = Alignment.Center
+    ) {
+        if (img != null) {
+            Image(
+                img,
+                contentDescription = null,
+                modifier = Modifier.size(d * 0.78f),
+                colorFilter = ColorFilter.tint(Color.Black)
+            )
+        } else {
+            Ico("turn", Color.Black, d * 0.66f)
+        }
+    }
+}
+
+@Composable
+private fun PillAction(label: String, bg: Color, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(bg)
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+// Kad muat turun: ikon app, nama fail, peratus besar, bar progress, butiran.
+@Composable
+private fun ProgressLayout(pr: Progress) {
+    val col = if (pr.done) Green else Sky
+    val f by animateFloatAsState(if (pr.indeterminate) 1f else pr.pct / 100f, tween(400), label = "pbar")
+    val pulse by rememberInfiniteTransition(label = "pp").animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
+        label = "ppA"
+    )
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AppIcon(pr.pkg, 44.dp) {
+                Box(
+                    Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Btn),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Ico("down", Sky, 24.dp)
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (pr.done) L.t("dl_finished") else pr.app,
+                    color = Sub,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    pr.title.ifEmpty { pr.app },
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(progressText(pr), color = col, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, style = Tnum)
+        }
+        Column {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(Color.White.copy(alpha = 0.14f))
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(f)
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(if (pr.indeterminate) col.copy(alpha = pulse) else col)
+                )
+            }
+            if (pr.text.isNotEmpty()) {
+                Spacer(Modifier.height(7.dp))
+                Text(pr.text, color = Sub, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = Tnum)
+            }
+        }
+    }
+}
+
+// Kad navigasi: anak panah besar, jarak, arahan, masa tiba, butang Tamat / Buka.
+@Composable
+private fun NavLayout(nv: Nav) {
+    val ctx = LocalContext.current
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            NavArrow(nv, 58.dp, 16.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                if (nv.dist.isNotEmpty()) {
+                    Text(
+                        nv.dist,
+                        color = Color.White,
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        style = Tnum
+                    )
+                }
+                Text(
+                    nv.instr,
+                    color = Color(0xFFD1D1D6),
+                    fontSize = 14.sp,
+                    maxLines = if (nv.dist.isEmpty()) 3 else 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                nv.eta,
+                color = Sub,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(10.dp))
+            if (nv.end != null) {
+                PillAction(L.t("nav_end"), Red) { firePending(ctx, nv.end) }
+            } else {
+                PillAction(L.t("nav_open"), Btn) { firePending(ctx, nv.open) }
+            }
+        }
+    }
 }
 
 // Robot yang bijak ikut paras suara semasa mendengar. Bacaan paras dibaca di sini

@@ -335,6 +335,21 @@ fun Ico(kind: String, color: Color, size: Dp = 24.dp) {
                 line(12f, 2.5f, 12f, 5.5f)
                 line(18.5f, 5.5f, 20f, 7f)
             }
+            "down" -> {
+                line(12f, 4f, 12f, 16f)
+                poly(false, 7f, 11.5f, 12f, 16.5f, 17f, 11.5f)
+                line(6f, 20f, 18f, 20f)
+            }
+            "turn" -> {
+                val p = Path()
+                p.moveTo(7f * s, 21f * s)
+                p.lineTo(7f * s, 13f * s)
+                p.cubicTo(7f * s, 10.5f * s, 9f * s, 8.5f * s, 11.5f * s, 8.5f * s)
+                p.lineTo(19f * s, 8.5f * s)
+                drawPath(p, color, style = st)
+                poly(false, 15f, 4.5f, 19f, 8.5f, 15f, 12.5f)
+            }
+            "check" -> poly(false, 5f, 12.5f, 10f, 17.5f, 19f, 7f)
             "close" -> {
                 line(6f, 6f, 18f, 18f)
                 line(18f, 6f, 6f, 18f)
