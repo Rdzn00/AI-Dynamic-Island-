@@ -1,5 +1,27 @@
 # Changelog
 
+## v1.0.0 (versionCode 100) · 2026-12-20
+Reka bentuk semula penuh: kapsul dan app.
+
+**Kapsul**
+- **Tak melompat lagi:** tetingkap overlay saiz tetap semasa animasi (dulu diubah saiz setiap frame).
+- **Tiada kotak hitam kosong:** isi lama pudar 120 ms, isi baru masuk dengan kesan kabur → jelas + skala, serentak dengan bentuk.
+- **Spring ala iOS** (redaman 0.82, respon 0.42 s) jadi lalai; pilihan Lembut / iOS / Jelly.
+- **Wajah Mochi jadi dua mata bercahaya** dalam kapsul: berkelip, menjeling, ^ ^ bila gembira, garis bila tidur, ikut suara bila mendengar.
+- **Buih kedua dengan kesan cecair (goo)** pada Android 12+.
+- **Tekan di luar kad untuk tutup**, macam iOS.
+
+**App**
+- Reka bentuk baru: latar grafit, kad lembut, bar navigasi terapung, peralihan tab beranimasi, kad muncul satu-satu.
+- **Menu:** kad utama dengan robot terapung, cincin Bateri/RAM/CPU, kad "Sedang berjalan" dengan kawalan (muzik, pemasa, muat turun, Maps).
+- **Sembang AI:** gaya chat, cadangan pantas, mikrofon, arahan tempatan (set pemasa, jam randik, lampu suluh, bateri).
+- **Alat:** senarai hitam app dengan ikon, jubin Pemasa / Lampu suluh / Mod bunyi / Jam randik.
+- **Tetapan:** Kemas kini (paling atas), pratonton kapsul langsung, aktiviti hidup, Cuba kad, bahasa, kebenaran, Projek (GitHub, Tentang Mochi).
+
+**Kemas kini dalam app**
+- Semak GitHub setiap 3 jam (boleh dimatikan) atau tekan "Semak sekarang". Versi baru = flash di kapsul + butang Pasang.
+- Muat turun APK dari release dan buka skrin pasang. Kebenaran baru: `INTERNET`, `REQUEST_INSTALL_PACKAGES`.
+
 ## v0.9.0 (versionCode 90) · 2026-12-20
 - **Muat turun / progress** (baru): mana-mana notifikasi dengan bar progress (1DM, ADM, Play Store, upload WhatsApp) jadi aktiviti hidup: cincin biru + peratus dalam kapsul; kad dengan ikon app, nama fail, bar dan butiran; tanda betul hijau "Siap" bila tamat.
 - **Navigasi Google Maps / Waze** (baru): anak panah belok (dari Maps) + jarak dalam kapsul; kad dengan arahan, masa tiba dan butang Tamat/Buka. Kembang sekejap bila navigasi bermula.

@@ -752,7 +752,7 @@ fun Island(phone: Phone) {
         contentAlignment = Alignment.TopCenter
     ) {
         // Lapisan bentuk dengan kesan goo, hanya bila buih kedua ada.
-        if (gooOn && goo != null) {
+        if (gooOn) {
             Box(
                 Modifier
                     .size((wd + 2f * (ph + 6f) + 40f).dp, (hd + 2f * ISLAND_PAD).dp)
