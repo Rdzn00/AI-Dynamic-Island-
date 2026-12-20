@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.9.0 (versionCode 90)
+- **Muat turun / progress** (baru): mana-mana notifikasi dengan bar progress (1DM, ADM, Play Store, upload WhatsApp) jadi aktiviti hidup: cincin biru + peratus dalam kapsul; kad dengan ikon app, nama fail, bar dan butiran; tanda betul hijau "Siap" bila tamat.
+- **Navigasi Google Maps / Waze** (baru): anak panah belok (dari Maps) + jarak dalam kapsul; kad dengan arahan, masa tiba dan butang Tamat/Buka. Kembang sekejap bila navigasi bermula.
+- **Tetapan > Aktiviti hidup**: suis hidup/mati untuk panggilan, pemasa, muzik, cas, muat turun dan navigasi.
+- **Tetapan > Cuba kad**: lihat terus setiap kad (panggilan palsu, pemasa 10 s, notifikasi, flash senyap, muat turun, Maps).
+- Keutamaan kapsul: panggilan > navigasi > pemasa > muat turun > muzik > cas.
+
 ## v0.8.0 (versionCode 80)
 Reka bentuk semula gaya iOS Dynamic Island dengan kelainan Mochi.
 
