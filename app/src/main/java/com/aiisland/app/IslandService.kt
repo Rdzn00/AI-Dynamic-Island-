@@ -71,6 +71,11 @@ private class Owner : LifecycleOwner, SavedStateRegistryOwner {
     }
 }
 
+// Ruang di atas kapsul dalam tetingkap (dp) supaya kesan goo tidak terpotong.
+const val ISLAND_PAD = 8
+// Tinggi tetingkap bila kad terbuka (dp): muat kad terbesar pada skala 130%.
+const val BIG_WIN_H = 330
+
 class IslandService : AccessibilityService(), SensorEventListener {
     companion object {
         @Volatile
@@ -100,6 +105,13 @@ class IslandService : AccessibilityService(), SensorEventListener {
         override fun onDisplayRemoved(displayId: Int) {}
         override fun onDisplayChanged(displayId: Int) {
             if (displayId == Display.DEFAULT_DISPLAY) readDisplay()
+        }
+    }
+
+    private val updTick = object : Runnable {
+        override fun run() {
+            Updater.maybeAuto(this@IslandService)
+            handler.postDelayed(this, 30L * 60L * 1000L)
         }
     }
 
@@ -185,6 +197,7 @@ class IslandService : AccessibilityService(), SensorEventListener {
         if (connected) return
         connected = true
         Bus.load(this)
+        Updater.load(this)
         running = true
         owner.start()
         refresh()
@@ -217,6 +230,7 @@ class IslandService : AccessibilityService(), SensorEventListener {
         d.registerDisplayListener(displayCb, handler)
         readDisplay()
         handler.postDelayed(poll, 700L)
+        handler.postDelayed(updTick, 20_000L)
     }
 
     override fun onDestroy() {
@@ -476,15 +490,20 @@ class IslandService : AccessibilityService(), SensorEventListener {
         Bus.note.value = null
         Bus.replyTo.value = null
         Bus.flash.value = null
+        Bus.bigWin.value = false
     }
 
     private fun attachIsland() {
         val w = getSystemService(WindowManager::class.java)
         wm = w
         val density = resources.displayMetrics.density
+        // Saiz tetap: tetingkap tidak diubah setiap frame, jadi kapsul tak melompat.
+        // Ia hanya bertukar besar sebelum kad kembang dan kecil semula selepas kad habis kecut.
+        fun compactW(): Int = ((Bus.pillW.value + 88 + 2 * (Bus.pillH.value + 6) + 40) * density).toInt()
+        fun compactH(): Int = ((Bus.pillH.value + ISLAND_PAD * 2 + 8) * density).toInt()
         val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            compactW(),
+            compactH(),
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
@@ -493,7 +512,7 @@ class IslandService : AccessibilityService(), SensorEventListener {
         )
         lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
         lp.x = (Bus.offX.value * density).toInt()
-        lp.y = (Bus.offY.value * density).toInt()
+        lp.y = ((Bus.offY.value - ISLAND_PAD) * density).toInt()
         if (Build.VERSION.SDK_INT >= 30) {
             lp.layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
@@ -514,9 +533,14 @@ class IslandService : AccessibilityService(), SensorEventListener {
         v.setContent {
             val ox by Bus.offX
             val oy by Bus.offY
-            LaunchedEffect(ox, oy) {
+            val big by Bus.bigWin
+            val pw by Bus.pillW
+            val ph by Bus.pillH
+            LaunchedEffect(ox, oy, big, pw, ph) {
                 lp.x = (ox * density).toInt()
-                lp.y = (oy * density).toInt()
+                lp.y = ((oy - ISLAND_PAD) * density).toInt()
+                lp.width = if (big) WindowManager.LayoutParams.MATCH_PARENT else compactW()
+                lp.height = if (big) (BIG_WIN_H * density).toInt() else compactH()
                 try {
                     w.updateViewLayout(v, lp)
                 } catch (e: Exception) {

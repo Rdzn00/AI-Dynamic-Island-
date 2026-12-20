@@ -10,7 +10,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -25,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -37,6 +43,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Bus.load(this)
+        Updater.load(this)
+        Updater.maybeAuto(this)
         setContent { App() }
     }
 
@@ -71,15 +79,22 @@ class MainActivity : ComponentActivity() {
             }
         }
         MaterialTheme(colorScheme = darkColorScheme(primary = C.Mint, onPrimary = Color.Black)) {
-            Box(Modifier.fillMaxSize()) {
-                Column(
+            Box(Modifier.fillMaxSize().background(K.Bg)) {
+                Box(
                     Modifier
                         .fillMaxSize()
-                        .background(Brush.verticalGradient(listOf(Color(0xFF0B1220), C.Bg)))
                         .systemBarsPadding()
                 ) {
-                    Box(Modifier.weight(1f)) {
-                        Crossfade(targetState = tab, animationSpec = tween(250), label = "tab") { t ->
+                    Box(Modifier.fillMaxSize()) {
+                        AnimatedContent(
+                            targetState = tab,
+                            transitionSpec = {
+                                val dir = if (targetState > initialState) 1 else -1
+                                (fadeIn(tween(260, delayMillis = 60)) + slideInHorizontally(tween(320)) { it / 12 * dir })
+                                    .togetherWith(fadeOut(tween(140)) + slideOutHorizontally(tween(200)) { -it / 16 * dir })
+                            },
+                            label = "tab"
+                        ) { t ->
                             when (t) {
                                 0 -> HomeScreen(svc) { v -> toggleIsland(v) }
                                 1 -> ChatScreen()
@@ -103,7 +118,9 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    TabBar(tab) { tab = it }
+                    Box(Modifier.align(Alignment.BottomCenter)) {
+                        TabBar(tab) { tab = it }
+                    }
                 }
                 if (picker == 1) {
                     AppPicker(

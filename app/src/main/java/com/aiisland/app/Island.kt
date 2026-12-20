@@ -5,7 +5,21 @@ import android.os.SystemClock
 import android.text.format.DateFormat
 import android.view.HapticFeedbackConstants
 import android.view.View
+import android.graphics.Shader
+import android.os.Build
+import androidx.annotation.RequiresApi
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -31,7 +45,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -48,6 +64,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -59,22 +77,28 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.RenderEffect
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -98,16 +122,36 @@ private val Btn = Color(0xFF2C2C2E)
 private val Tnum = TextStyle(fontFeatureSettings = "tnum")
 
 // Gaya bounce: 0 = lembut, 1 = kenyal, 2 = jelly
+// 1 = spring ala iOS: respon ~0.42 s, redaman 0.82 (satu lantunan halus, terus diam).
 private fun bounceDamping(style: Int): Float = when (style) {
-    0 -> 0.82f
-    2 -> 0.5f
-    else -> 0.62f
+    0 -> 1f
+    2 -> 0.55f
+    else -> 0.82f
 }
 
 private fun bounceStiffness(style: Int): Float = when (style) {
-    0 -> 380f
+    0 -> 200f
     2 -> 260f
-    else -> 400f
+    else -> 224f
+}
+
+private data class BodyKey(val mode: Mode, val sub: Any?)
+
+// Kesan cecair (goo) untuk buih kedua: kabur + ambang alfa. Android 12+ sahaja.
+@RequiresApi(31)
+private fun gooEffect(dens: Float): RenderEffect {
+    val blur = android.graphics.RenderEffect.createBlurEffect(6f * dens, 6f * dens, Shader.TileMode.DECAL)
+    val cm = android.graphics.ColorMatrix(
+        floatArrayOf(
+            1f, 0f, 0f, 0f, 0f,
+            0f, 1f, 0f, 0f, 0f,
+            0f, 0f, 1f, 0f, 0f,
+            0f, 0f, 0f, 24f, -2304f
+        )
+    )
+    return android.graphics.RenderEffect
+        .createColorFilterEffect(android.graphics.ColorMatrixColorFilter(cm), blur)
+        .asComposeRenderEffect()
 }
 
 // Getaran sentuhan: 0 = mati, 1 = lembut, 2 = sederhana
@@ -420,13 +464,15 @@ fun Island(phone: Phone) {
     val cw = if (primary != null && primary != Live.CHARGE) pw + 88f else pw.toFloat()
 
     // Saiz asas (dp) kandungan setiap mod. Kad sebenar = saiz asas x skala kad.
-    val bw = when (mode) {
+    // Saiz asas (dp) + skala bagi setiap mod.
+    fun sz(m: Mode): Triple<Float, Float, Float> {
+    val bw = when (m) {
         Mode.SMALL -> cw
         Mode.FLASH -> pw + 170f
         Mode.FACE -> 170f
         else -> 360f
     }
-    val bh = when (mode) {
+    val bh = when (m) {
         Mode.SMALL -> ph.toFloat()
         Mode.FLASH -> maxOf(ph.toFloat(), 36f)
         Mode.INFO -> 176f
@@ -442,36 +488,28 @@ fun Island(phone: Phone) {
         Mode.PROGRESS -> 132f
         Mode.NAV -> 156f
     }
-    val slim = mode == Mode.SMALL || mode == Mode.FLASH
-    val k = when (mode) {
+    val k = when (m) {
         Mode.SMALL -> 1f
         Mode.FLASH -> minOf(1f, (screenW - 16f) / bw)
         else -> minOf(cardPct / 100f, (screenW - 16f) / bw)
     }
+    return Triple(bw, bh, k)
+    }
+    val s0 = sz(mode)
+    val bw = s0.first
+    val bh = s0.second
+    val k = s0.third
+    val slim = mode == Mode.SMALL || mode == Mode.FLASH
     val tw = if (slim) bw * k else maxOf(bw * k, cw + 50f)
     val th = bh * k
-    val tr = if (slim) th / 2f else minOf(42f * k, th / 2f)
 
     val dpSpec = spring<Dp>(bounceDamping(bounce), bounceStiffness(bounce))
     val wA by animateDpAsState(tw.dp, dpSpec, label = "w")
     val hA by animateDpAsState(th.dp, dpSpec, label = "h")
-    val rA by animateDpAsState(tr.dp, dpSpec, label = "r")
     val wd = maxOf(wA.value, 24f)
     val hd = maxOf(hA.value, 16f)
-    val rd = maxOf(rA.value, 0f)
-
-    // Seberapa "terbuka" kad (0 = kapsul, 1 = kad penuh). Kandungan ikut saiz kad.
-    val ref = remember { floatArrayOf(300f, 120f) }
-    if (mode != Mode.SMALL) {
-        ref[0] = maxOf(tw, cw + 60f)
-        ref[1] = maxOf(th, ph + 20f)
-    }
-    val eW = ((wd - cw) / maxOf(ref[0] - cw, 40f)).coerceIn(0f, 1f)
-    val eH = ((hd - ph) / maxOf(ref[1] - ph, 20f)).coerceIn(0f, 1f)
-    val e = if (mode == Mode.SMALL) eH else maxOf(eW, eH)
-    val pillAlpha = (1f - e / 0.28f).coerceIn(0f, 1f)
-    val bigAlpha = ((e - 0.18f) / 0.4f).coerceIn(0f, 1f)
-    val fit = minOf(wd / bw, hd / bh).coerceIn(0.3f, 1.5f)
+    // Sudut ikut tinggi semasa (bukan animasi berasingan) supaya bentuk sentiasa padan.
+    val rd = minOf(hd / 2f, 42f * (cardPct / 100f))
 
     // Kelainan Mochi: cahaya tepi berdenyut ikut warna aktiviti.
     val accent = when (mode) {
@@ -512,151 +550,41 @@ fun Island(phone: Phone) {
 
     // Buih kecil di kanan untuk aktiviti kedua (macam iOS bila dua aktiviti serentak).
     val bubbleOn = !open && secondary != null
-    val bv by animateFloatAsState(if (bubbleOn) 1f else 0f, spring(0.62f, 320f), label = "bubble")
+    val bv by animateFloatAsState(if (bubbleOn) 1f else 0f, spring(0.7f, 260f), label = "bubble")
     val lastSec = remember { arrayOf<Live?>(null) }
     if (secondary != null) lastSec[0] = secondary
-    val gap = ((ph + 6f) * bv).coerceAtLeast(0f)
 
-    var boxMod = Modifier
-        .size(wd.dp, hd.dp)
-        .graphicsLayer {
-            translationX = dragX.value
-            translationY = dragY.value
-            alpha = 1f - (abs(dragX.value) / 700f + abs(dragY.value) / 400f).coerceIn(0f, 0.7f)
-        }
-        .clip(RoundedCornerShape(rd.dp))
-        .background(Color.Black)
-    if (mode == Mode.MUSIC && md != null) {
-        boxMod = boxMod.background(
-            Brush.horizontalGradient(listOf(Color(md.accent).copy(alpha = 0.35f), Color.Black))
-        )
-    }
-    boxMod = boxMod.drawWithContent {
-        drawContent()
-        val a = gA * pulse.value
-        if (a > 0.02f) {
-            val sw = 1.5.dp.toPx()
-            val cr = (rd.dp.toPx() - sw / 2f).coerceAtLeast(0f)
-            drawRoundRect(
-                Brush.horizontalGradient(listOf(gC.copy(alpha = a), gC.copy(alpha = a * 0.2f), gC.copy(alpha = a))),
-                topLeft = Offset(sw / 2f, sw / 2f),
-                size = Size(size.width - sw, size.height - sw),
-                cornerRadius = CornerRadius(cr, cr),
-                style = Stroke(sw)
-            )
+    // Tetingkap besar sebelum kad kembang; kecil semula selepas kad habis kecut.
+    LaunchedEffect(open) {
+        if (open) {
+            Bus.bigWin.value = true
+        } else {
+            delay(720L)
+            if (!open) Bus.bigWin.value = false
         }
     }
 
-    Row(verticalAlignment = Alignment.Top) {
-        if (gap > 0.5f) Spacer(Modifier.width(gap.dp))
-        Box(
-            boxMod
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onTap = {
-                            val c = Bus.call.value
-                            val n = Bus.note.value
-                            if (c != null) {
-                                firePending(ctx, c.open)
-                                buzz(view, Bus.haptic.value, false)
-                            } else if (open && n != null && Bus.voice.value == Voice.IDLE && n.content != null) {
-                                firePending(ctx, n.content)
-                                close()
-                                buzz(view, Bus.haptic.value, false)
-                            } else if (open) {
-                                close()
-                                buzz(view, Bus.haptic.value, false)
-                            } else {
-                                val p = primaryNow.value
-                                focus = when (p) {
-                                    Live.CALL, Live.CLOCK, Live.MUSIC, Live.NAV, Live.PROGRESS -> p
-                                    else -> if (Bus.media.value != null) Live.MUSIC else null
-                                }
-                                open = true
-                                activity += 1
-                                poke()
-                            }
-                        },
-                        onLongPress = {
-                            if (Bus.call.value == null) {
-                                buzz(view, Bus.haptic.value, true)
-                                open = true
-                                activity += 1
-                                Bus.note.value = null
-                                Bus.replyTo.value = null
-                                Bus.startVoice()
-                            }
-                        }
-                    )
-                }
-                .pointerInput(Unit) {
-                    detectDragGestures(
-                        onDragEnd = {
-                            if (!open) {
-                                if (abs(swipe[0]) > 80f && countNow.value >= 2) {
-                                    swap = !swap
-                                    buzz(view, Bus.haptic.value, false)
-                                }
-                                swipe[0] = 0f
-                            } else {
-                                scope.launch {
-                                    val far = abs(dragX.value) > 140f || dragY.value < -90f
-                                    if (far && open && Bus.call.value == null) {
-                                        val n = Bus.note.value
-                                        if (n != null && n.key != Tests.KEY) Bus.dismissNote(n)
-                                        close()
-                                        dragX.snapTo(0f)
-                                        dragY.snapTo(0f)
-                                    } else {
-                                        dragX.animateTo(0f, spring())
-                                        dragY.animateTo(0f, spring())
-                                    }
-                                }
-                            }
-                        },
-                        onDragCancel = {
-                            swipe[0] = 0f
-                            scope.launch {
-                                dragX.snapTo(0f)
-                                dragY.snapTo(0f)
-                            }
-                        }
-                    ) { change, amount ->
-                        change.consume()
-                        if (open) {
-                            scope.launch {
-                                dragX.snapTo(dragX.value + amount.x)
-                                dragY.snapTo((dragY.value + amount.y).coerceAtMost(0f))
-                            }
-                        } else {
-                            swipe[0] += amount.x
-                        }
-                    }
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            // Kapsul kecil: pudar bila kad mengembang.
-            if (pillAlpha > 0f) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { alpha = pillAlpha }
-                ) {
-                    Compact(primary, mood, phone, md, ck, lc, pr, nv, ph)
-                }
-            }
-            // Kad besar: dilukis pada saiz asas, kemudian diskalakan seiring kad (liquid).
-            if (mode != Mode.SMALL) {
-                Box(
-                    Modifier
-                        .requiredSize(bw.dp, bh.dp)
-                        .graphicsLayer {
-                            scaleX = fit
-                            scaleY = fit
-                            alpha = bigAlpha
-                        }
-                ) {
-                    when (mode) {
+    val dens = LocalDensity.current.density
+    val goo = remember { if (Build.VERSION.SDK_INT >= 31) gooEffect(dens) else null }
+    val gooOn = goo != null && !open && bv > 0.01f
+    val bx = (wd / 2f - ph / 2f) + (6f + ph) * bv
+    val bs = 0.5f + 0.5f * bv
+    val shape = RoundedCornerShape(rd.dp)
+    val wdS = rememberUpdatedState(wd)
+    val hdS = rememberUpdatedState(hd)
+    val key = BodyKey(
+        mode,
+        when (mode) {
+            Mode.SMALL -> primary
+            Mode.NOTE -> cur?.id
+            Mode.FLASH -> fl?.id
+            else -> null
+        }
+    )
+
+    @Composable
+    fun Body(m: Mode, sub: Any?) {
+                    when (m) {
                         Mode.MUSIC -> if (md != null) MusicLayout(md, mood, phone.tilt) { activity += 1 }
                         Mode.CHARGE -> ChargeLayout(phone.battery, mood)
                         Mode.CALL -> if (cl != null) CallLayout(cl, mood, phone.tilt)
@@ -769,39 +697,313 @@ fun Island(phone: Phone) {
                                 )
                             }
                         }
-                        Mode.SMALL -> {}
+                        Mode.SMALL -> Compact(sub as Live?, mood, phone, md, ck, lc, pr, nv, ph)
                     }
-                }
-            }
+    }
+
+    var cardMod = Modifier
+        .padding(top = ISLAND_PAD.dp)
+        .size(wd.dp, hd.dp)
+        .graphicsLayer {
+            translationX = dragX.value
+            translationY = dragY.value
+            alpha = 1f - (abs(dragX.value) / 700f + abs(dragY.value) / 400f).coerceIn(0f, 0.7f)
         }
-        if (gap > 0.5f) {
+        .clip(shape)
+        .background(if (gooOn) Color.Transparent else Color.Black)
+    if (mode == Mode.MUSIC && md != null) {
+        cardMod = cardMod.background(
+            Brush.horizontalGradient(listOf(Color(md.accent).copy(alpha = 0.35f), Color.Black))
+        )
+    }
+    cardMod = cardMod.drawWithContent {
+        drawContent()
+        val a = gA * pulse.value
+        if (a > 0.02f) {
+            val sw = 1.5.dp.toPx()
+            val cr = (rd.dp.toPx() - sw / 2f).coerceAtLeast(0f)
+            drawRoundRect(
+                Brush.horizontalGradient(listOf(gC.copy(alpha = a), gC.copy(alpha = a * 0.2f), gC.copy(alpha = a))),
+                topLeft = Offset(sw / 2f, sw / 2f),
+                size = Size(size.width - sw, size.height - sw),
+                cornerRadius = CornerRadius(cr, cr),
+                style = Stroke(sw)
+            )
+        }
+    }
+
+    // Seluruh tetingkap: tekan di luar kad untuk tutup (macam iOS).
+    Box(
+        Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                detectTapGestures(onTap = { p ->
+                    if (open && Bus.call.value == null) {
+                        val half = wdS.value * density / 2f
+                        val cx = size.width / 2f
+                        val bottom = (ISLAND_PAD + hdS.value) * density
+                        if (p.x < cx - half || p.x > cx + half || p.y > bottom) {
+                            close()
+                            buzz(view, Bus.haptic.value, false)
+                        }
+                    }
+                })
+            },
+        contentAlignment = Alignment.TopCenter
+    ) {
+        // Lapisan bentuk dengan kesan goo, hanya bila buih kedua ada.
+        if (gooOn && goo != null) {
             Box(
                 Modifier
-                    .width(gap.dp)
-                    .height(ph.dp),
-                contentAlignment = Alignment.CenterEnd
+                    .size((wd + 2f * (ph + 6f) + 40f).dp, (hd + 2f * ISLAND_PAD).dp)
+                    .graphicsLayer { renderEffect = goo },
+                contentAlignment = Alignment.TopCenter
             ) {
-                val sec = lastSec[0]
                 Box(
                     Modifier
+                        .padding(top = ISLAND_PAD.dp)
+                        .size(wd.dp, hd.dp)
+                        .clip(shape)
+                        .background(Color.Black)
+                )
+                Box(
+                    Modifier
+                        .padding(top = ISLAND_PAD.dp)
+                        .offset { IntOffset((bx * dens).roundToInt(), 0) }
                         .size(ph.dp)
                         .graphicsLayer {
-                            scaleX = bv
-                            scaleY = bv
-                            alpha = bv.coerceIn(0f, 1f)
+                            scaleX = bs
+                            scaleY = bs
                         }
                         .clip(CircleShape)
                         .background(Color.Black)
-                        .clickable {
-                            focus = sec
-                            open = true
-                            activity += 1
-                            buzz(view, Bus.haptic.value, false)
+                )
+            }
+        }
+
+        Box(
+            cardMod
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onTap = {
+                            val c = Bus.call.value
+                            val n = Bus.note.value
+                            if (c != null) {
+                                firePending(ctx, c.open)
+                                buzz(view, Bus.haptic.value, false)
+                            } else if (open && n != null && Bus.voice.value == Voice.IDLE && n.content != null) {
+                                firePending(ctx, n.content)
+                                close()
+                                buzz(view, Bus.haptic.value, false)
+                            } else if (open) {
+                                close()
+                                buzz(view, Bus.haptic.value, false)
+                            } else {
+                                val p = primaryNow.value
+                                focus = when (p) {
+                                    Live.CALL, Live.CLOCK, Live.MUSIC, Live.NAV, Live.PROGRESS -> p
+                                    else -> if (Bus.media.value != null) Live.MUSIC else null
+                                }
+                                open = true
+                                activity += 1
+                                poke()
+                            }
                         },
-                    contentAlignment = Alignment.Center
-                ) {
-                    BubbleContent(sec, md, ck, pr, nv, phone, ph)
+                        onLongPress = {
+                            if (Bus.call.value == null) {
+                                buzz(view, Bus.haptic.value, true)
+                                open = true
+                                activity += 1
+                                Bus.note.value = null
+                                Bus.replyTo.value = null
+                                Bus.startVoice()
+                            }
+                        }
+                    )
                 }
+                .pointerInput(Unit) {
+                    detectDragGestures(
+                        onDragEnd = {
+                            if (!open) {
+                                if (abs(swipe[0]) > 80f && countNow.value >= 2) {
+                                    swap = !swap
+                                    buzz(view, Bus.haptic.value, false)
+                                }
+                                swipe[0] = 0f
+                            } else {
+                                scope.launch {
+                                    val far = abs(dragX.value) > 140f || dragY.value < -90f
+                                    if (far && open && Bus.call.value == null) {
+                                        val n = Bus.note.value
+                                        if (n != null && n.key != Tests.KEY) Bus.dismissNote(n)
+                                        close()
+                                        dragX.snapTo(0f)
+                                        dragY.snapTo(0f)
+                                    } else {
+                                        dragX.animateTo(0f, spring())
+                                        dragY.animateTo(0f, spring())
+                                    }
+                                }
+                            }
+                        },
+                        onDragCancel = {
+                            swipe[0] = 0f
+                            scope.launch {
+                                dragX.snapTo(0f)
+                                dragY.snapTo(0f)
+                            }
+                        }
+                    ) { change, amount ->
+                        change.consume()
+                        if (open) {
+                            scope.launch {
+                                dragX.snapTo(dragX.value + amount.x)
+                                dragY.snapTo((dragY.value + amount.y).coerceAtMost(0f))
+                            }
+                        } else {
+                            swipe[0] += amount.x
+                        }
+                    }
+                }
+        ) {
+            // Isi lama pudar cepat; isi baru masuk dengan kabur -> jelas + skala, serentak dengan bentuk.
+            AnimatedContent(
+                targetState = key,
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.TopCenter,
+                transitionSpec = {
+                    (
+                        fadeIn(tween(260, delayMillis = 80)) +
+                            scaleIn(spring(0.82f, 300f), initialScale = 0.9f, transformOrigin = TransformOrigin(0.5f, 0f))
+                        ).togetherWith(
+                        fadeOut(tween(120)) +
+                            scaleOut(tween(180), targetScale = 0.96f, transformOrigin = TransformOrigin(0.5f, 0f))
+                    ).using(SizeTransform(clip = false) { _, _ -> snap() })
+                },
+                label = "body"
+            ) { kk ->
+                val blurDp by transition.animateDp(transitionSpec = { tween(300) }, label = "blur") { st ->
+                    if (st == EnterExitState.Visible) 0.dp else 8.dp
+                }
+                val s3 = sz(kk.mode)
+                Box(
+                    Modifier
+                        .wrapContentSize(Alignment.TopCenter, unbounded = true)
+                        .requiredSize(s3.first.dp, s3.second.dp)
+                        .graphicsLayer {
+                            scaleX = s3.third
+                            scaleY = s3.third
+                            transformOrigin = TransformOrigin(0.5f, 0f)
+                        }
+                        .blur(blurDp, BlurredEdgeTreatment.Unbounded)
+                ) {
+                    Body(kk.mode, kk.sub)
+                }
+            }
+        }
+
+        // Buih aktiviti kedua.
+        if (bv > 0.01f) {
+            val sec = lastSec[0]
+            Box(
+                Modifier
+                    .padding(top = ISLAND_PAD.dp)
+                    .offset { IntOffset((bx * dens).roundToInt(), 0) }
+                    .size(ph.dp)
+                    .graphicsLayer {
+                        scaleX = bs
+                        scaleY = bs
+                        alpha = bv.coerceIn(0f, 1f)
+                    }
+                    .clip(CircleShape)
+                    .background(if (gooOn) Color.Transparent else Color.Black)
+                    .clickable {
+                        focus = sec
+                        open = true
+                        activity += 1
+                        buzz(view, Bus.haptic.value, false)
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                BubbleContent(sec, md, ck, pr, nv, phone, ph)
+            }
+        }
+    }
+}
+
+// Wajah Mochi dalam kapsul: dua mata bercahaya yang berkelip dan menjeling.
+// Gembira = lengkung ^ ^, tidur = garis, mendengar = tinggi ikut kuat suara.
+@Composable
+private fun MochiEyes(mood: Mood, ph: Int, tilt: Float) {
+    val t = rememberInfiniteTransition(label = "eyes")
+    val blink by t.animateFloat(
+        initialValue = 1f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            keyframes {
+                durationMillis = 4600
+                1f at 4150
+                0.1f at 4260
+                1f at 4400
+            }
+        ),
+        label = "blink"
+    )
+    val look by t.animateFloat(
+        initialValue = 0f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            keyframes {
+                durationMillis = 7000
+                0f at 2100
+                2.5f at 2600
+                2.5f at 3800
+                -2f at 4300
+                -2f at 5500
+                0f at 6100
+            }
+        ),
+        label = "look"
+    )
+    val lv by Bus.level
+    val eh = (ph * 0.36f).coerceIn(9f, 20f)
+    val ew = eh * 0.4f
+    val gap = ew * 1.3f
+    Canvas(Modifier.size((ew * 2f + gap + 8f).dp, (eh + 6f).dp)) {
+        val d = this.density
+        val w = ew * d
+        val g = gap * d
+        val cy = size.height / 2f
+        val dx = (look + tilt * 2f) * d
+        val happy = mood == Mood.HAPPY || mood == Mood.GIGGLE || mood == Mood.PARTY || mood == Mood.DANCE
+        val sleepy = mood == Mood.SLEEP || mood == Mood.SLEEPY
+        val listen = mood == Mood.LISTENING
+        for (i in 0 until 2) {
+            val x = 4f * d + i * (w + g) + dx
+            if (happy) {
+                drawArc(
+                    Mint,
+                    200f,
+                    140f,
+                    false,
+                    Offset(x - w * 0.3f, cy - w * 0.4f),
+                    Size(w * 1.6f, w * 1.6f),
+                    style = Stroke(w * 0.55f, cap = StrokeCap.Round)
+                )
+            } else {
+                val h = when {
+                    sleepy -> w * 0.5f
+                    listen -> eh * d * (0.45f + 0.55f * lv)
+                    else -> eh * d * blink
+                }.coerceAtLeast(w * 0.4f)
+                val a = if (sleepy) 0.6f else 1f
+                drawRoundRect(
+                    Mint.copy(alpha = 0.22f * a),
+                    Offset(x - w * 0.35f, cy - h / 2f - w * 0.35f),
+                    Size(w * 1.7f, h + w * 0.7f),
+                    CornerRadius(w, w)
+                )
+                drawRoundRect(Mint.copy(alpha = a), Offset(x, cy - h / 2f), Size(w, h), CornerRadius(w / 2f, w / 2f))
             }
         }
     }
@@ -846,7 +1048,7 @@ private fun Compact(
             } else if (kind == Live.MUSIC && md != null && md.art != null) {
                 ArtThumb(md, lead.dp, 7.dp)
             } else {
-                Robot(mood, (ph * 0.74f).dp, tilt = phone.tilt)
+                MochiEyes(mood, ph, phone.tilt)
             }
         }
         Box(
@@ -1638,7 +1840,7 @@ private fun FlashLayout(f: Flash, mood: Mood, hgt: Float) {
             .padding(start = 8.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Robot(mood, (hgt * 0.74f).dp)
+        MochiEyes(mood, hgt.toInt(), 0f)
         Spacer(Modifier.width(8.dp))
         if (f.icon.isNotEmpty()) {
             Ico(f.icon, col, 18.dp)
