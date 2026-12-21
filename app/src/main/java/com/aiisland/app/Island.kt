@@ -475,7 +475,7 @@ fun Island(phone: Phone) {
     val bh = when (m) {
         Mode.SMALL -> ph.toFloat()
         Mode.FLASH -> maxOf(ph.toFloat(), 36f)
-        Mode.INFO -> 176f
+        Mode.INFO -> 206f
         Mode.NOTE -> if (cur?.reply != null) 156f else 104f
         Mode.VOICE -> if (voice == Voice.LISTENING) 160f else 104f
         Mode.MUSIC -> 188f
@@ -652,16 +652,6 @@ fun Island(phone: Phone) {
                             {
                                 if (Clock.state.value != null) focus = Live.CLOCK else picking = true
                                 activity += 1
-                            },
-                            {
-                                if (Clock.state.value != null) {
-                                    focus = Live.CLOCK
-                                    activity += 1
-                                } else {
-                                    Clock.startStopwatch()
-                                    buzz(view, Bus.haptic.value, true)
-                                    close()
-                                }
                             }
                         )
                         Mode.VOICE -> Row(
@@ -1399,6 +1389,36 @@ private fun ListenRobot(mood: Mood, size: Dp, tilt: Float) {
     Robot(mood, size, tilt = tilt, level = if (mood == Mood.LISTENING) lv else 0f)
 }
 
+// Apa yang Mochi kata dalam kad besar, ikut keadaan sebenar telefon.
+private fun mochiSays(phone: Phone, mood: Mood, ringer: Int, torch: Boolean, ck: ClockState?, md: Media?): String {
+    val b = phone.battery
+    return when {
+        mood == Mood.GIGGLE -> L.t("say_giggle")
+        ck != null && ck.kind == 0 -> L.t("say_timer", clockText(ck.shown()))
+        ck != null -> L.t("say_stopwatch", clockText(ck.shown(), true))
+        torch -> L.t("say_torch")
+        phone.charging && b >= 100 -> L.t("say_full")
+        phone.charging -> L.t("say_charging", b.toString())
+        b <= 20 -> L.t("say_low", b.toString())
+        md != null && md.playing -> L.t("say_music", md.title)
+        ringer == 0 -> L.t("say_silent")
+        phone.hour >= 23 || phone.hour < 5 -> L.t("say_late")
+        phone.hour < 12 -> L.t("say_morning", b.toString())
+        phone.hour < 19 -> L.t("say_afternoon", b.toString())
+        else -> L.t("say_evening", b.toString())
+    }
+}
+
+private fun moodColor(m: Mood): Color = when (m) {
+    Mood.HAPPY, Mood.GIGGLE, Mood.PARTY, Mood.DANCE, Mood.FOCUS -> Mint
+    Mood.LISTENING -> Color(0xFFC9BCFF)
+    Mood.SLEEPY, Mood.SLEEP -> Color(0xFFFFB547)
+    Mood.DIZZY, Mood.SURPRISED -> Orange
+    else -> Color(0xFFC9CDD4)
+}
+
+// Kad besar v1.0.1 "Robot besar": Mochi di kiri (tekan = ketawa, tekan lama = buka app),
+// jam + bar Bateri/RAM + komen Mochi di kanan, 4 butang berlabel di bawah.
 @Composable
 private fun InfoCard(
     phone: Phone,
@@ -1409,10 +1429,10 @@ private fun InfoCard(
     onPoke: () -> Unit,
     onActivity: () -> Unit,
     onMic: () -> Unit,
-    onTimer: () -> Unit,
-    onStopwatch: () -> Unit
+    onTimer: () -> Unit
 ) {
     val ctx = LocalContext.current
+    val view = LocalView.current
     var st by remember { mutableStateOf(Stats()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -1420,91 +1440,202 @@ private fun InfoCard(
             delay(3000L)
         }
     }
-    val now = rememberTick(5000L)
+    val ck by Clock.state
+    val md by Bus.media
+    rememberTick(if (ck != null) 1000L else 30_000L)
+    val now = System.currentTimeMillis()
     val time = DateFormat.format(if (DateFormat.is24HourFormat(ctx)) "HH:mm" else "h:mm", now).toString()
     val date = DateFormat.format("EEE, d MMM", now).toString()
     val ramF = if (st.ramTotal > 0f) st.ramUsed / st.ramTotal else 0f
-    val low = phone.battery <= 15 && !phone.charging
+    val say = mochiSays(phone, mood, ringer, torch, ck, md)
+    val mc = moodColor(mood)
+    val jump = remember { Animatable(1f) }
+    val scope = rememberCoroutineScope()
+    val glowA by rememberInfiniteTransition(label = "rg").animateFloat(
+        initialValue = 0.16f,
+        targetValue = 0.3f,
+        animationSpec = infiniteRepeatable(tween(1600), RepeatMode.Reverse),
+        label = "rgA"
+    )
     Column(
         Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(16.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Color.White.copy(alpha = 0.07f))
-                    .pointerInput(Unit) {
-                        detectTapGestures(onTap = { onPoke() })
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Robot(mood, 54.dp, tilt = phone.tilt)
+        Row {
+            Column(Modifier.width(100.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    Modifier
+                        .size(100.dp)
+                        .pointerInput(Unit) {
+                            detectTapGestures(
+                                onTap = {
+                                    onPoke()
+                                    scope.launch {
+                                        jump.animateTo(1.14f, spring(0.5f, 900f))
+                                        jump.animateTo(1f, spring(0.45f, 300f))
+                                    }
+                                },
+                                onLongPress = {
+                                    buzz(view, Bus.haptic.value, true)
+                                    try {
+                                        ctx.startActivity(
+                                            Intent(ctx, MainActivity::class.java)
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        )
+                                    } catch (e: Exception) {
+                                    }
+                                }
+                            )
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Canvas(Modifier.size(100.dp)) {
+                        drawCircle(Brush.radialGradient(listOf(mc.copy(alpha = glowA), Color.Transparent)), size.minDimension / 2f)
+                    }
+                    Box(
+                        Modifier.graphicsLayer {
+                            scaleX = jump.value
+                            scaleY = jump.value
+                            rotationZ = (jump.value - 1f) * 40f
+                        }
+                    ) {
+                        ListenRobot(mood, 88.dp, phone.tilt)
+                    }
+                }
+                Text(
+                    L.mood(mood),
+                    color = mc,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .padding(horizontal = 10.dp, vertical = 3.dp)
+                )
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(
-                    time,
-                    color = Color.White,
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    softWrap = false,
-                    style = Tnum
-                )
-                Text(
-                    date + " · " + L.mood(mood),
-                    color = Sub,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.width(104.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatRow(
-                    L.t("battery"),
-                    "${phone.battery}%" + if (phone.charging) " ⚡" else "",
-                    phone.battery / 100f,
-                    if (low) Red else Mint
-                )
-                StatRow(
-                    L.t("ram"),
-                    if (st.ramTotal > 0f) "${(ramF * 100f).toInt()}%" else "--",
-                    ramF,
-                    Color(0xFFA78BFA)
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(time, color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, style = Tnum)
+                        Text(date, color = Sub, fontSize = 11.sp, maxLines = 1)
+                    }
+                    Column(Modifier.width(96.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        MiniBar(L.t("bat_short"), phone.battery / 100f, "${phone.battery}", if (phone.battery <= 15 && !phone.charging) Red else Mint)
+                        MiniBar(L.t("ram"), ramF, if (st.ramTotal > 0f) "${(ramF * 100f).toInt()}" else "--", Color(0xFFB9A7FF))
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                AnimatedContent(
+                    targetState = say,
+                    transitionSpec = {
+                        (fadeIn(tween(220)) + scaleIn(spring(0.8f, 400f), initialScale = 0.96f, transformOrigin = TransformOrigin(0f, 0f)))
+                            .togetherWith(fadeOut(tween(120)))
+                    },
+                    label = "say"
+                ) { text ->
+                    Text(
+                        text,
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(4.dp, 16.dp, 16.dp, 16.dp))
+                            .background(if (mood == Mood.GIGGLE || mood == Mood.HAPPY) Mint.copy(alpha = 0.16f) else Color(0xFF1A1D24))
+                            .padding(horizontal = 12.dp, vertical = 9.dp)
+                    )
+                }
             }
         }
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            QuickBtn("torch", torch) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PillTile(Modifier.weight(1f), "torch", L.t("tile_torch"), torch, Color(0xFFFFB547)) {
                 setTorch(ctx, !torch)
                 onActivity()
             }
-            QuickBtn(if (ringer == 2) "bell" else if (ringer == 1) "vib" else "mute", ringer != 2) {
+            PillTile(
+                Modifier.weight(1f),
+                if (ringer == 2) "bell" else if (ringer == 1) "vib" else "mute",
+                if (ringer == 2) L.t("ringer_normal") else if (ringer == 1) L.t("ringer_vibrate") else L.t("ringer_silent"),
+                ringer != 2,
+                Mint
+            ) {
                 cycleRinger(ctx)
                 onActivity()
             }
-            QuickBtn("timer", clockOn) { onTimer() }
-            QuickBtn("stopwatch", false) { onStopwatch() }
-            QuickBtn("mic", false) { onMic() }
-            QuickBtn("app", false) {
-                try {
-                    ctx.startActivity(
-                        Intent(ctx, MainActivity::class.java)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
-                } catch (e: Exception) {
-                }
-                onActivity()
-            }
+            val c = ck
+            PillTile(
+                Modifier.weight(1f),
+                "timer",
+                if (c != null) clockText(c.shown(), c.kind == 1) else L.t("timer"),
+                clockOn,
+                Orange
+            ) { onTimer() }
+            PillTile(Modifier.weight(1f), "mic", L.t("reply_voice"), false, Color(0xFFB9A7FF)) { onMic() }
         }
+    }
+}
+
+@Composable
+private fun MiniBar(label: String, frac: Float, value: String, color: Color) {
+    val f by animateFloatAsState(frac.coerceIn(0f, 1f), tween(700), label = "mb")
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Sub, fontSize = 10.sp, maxLines = 1, modifier = Modifier.width(26.dp))
+        Box(
+            Modifier
+                .weight(1f)
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(color.copy(alpha = 0.18f))
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(f)
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(color)
+            )
+        }
+        Spacer(Modifier.width(6.dp))
+        Text(value, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, style = Tnum)
+    }
+}
+
+// Butang pil berlabel: bertukar warna bila hidup.
+@Composable
+private fun PillTile(modifier: Modifier, kind: String, label: String, on: Boolean, color: Color, onClick: () -> Unit) {
+    val bg by animateColorAsState(if (on) color else Color(0xFF1C1E24), tween(220), label = "ptb")
+    val fg by animateColorAsState(if (on) Color(0xFF0A0B0E) else Color(0xFFE6E8EC), tween(220), label = "ptf")
+    val press = remember { Animatable(1f) }
+    val scope = rememberCoroutineScope()
+    Row(
+        modifier
+            .height(44.dp)
+            .graphicsLayer {
+                scaleX = press.value
+                scaleY = press.value
+            }
+            .clip(RoundedCornerShape(22.dp))
+            .background(bg)
+            .clickable {
+                scope.launch {
+                    press.animateTo(0.93f, tween(70))
+                    press.animateTo(1f, spring(0.5f, 500f))
+                }
+                onClick()
+            }
+            .padding(horizontal = 6.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Ico(kind, fg, 16.dp)
+        Spacer(Modifier.width(5.dp))
+        Text(label, color = fg, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, style = Tnum)
     }
 }
 
