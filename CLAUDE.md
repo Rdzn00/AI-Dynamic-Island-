@@ -5,7 +5,7 @@ Letak fail ini di root repo (`Rdzn00/AI-Dynamic-Island-`). Claude Code akan baca
 ## Apa app ni
 Robot mascot "Mochi" duduk dalam pill di kamera cutout. Pill mengembang jadi kad untuk notifikasi, muzik, panggilan, cas, Face ID, balas suara/teks, dan kad status besar dengan butang pantas. Terinspirasi daripada Coucou (github.com/louis-cfm/coucou). Nama/watak "Mochi" milik penulis Coucou: OK untuk guna peribadi, tukar nama sebelum publish.
 
-- Pakej: `com.aiisland.app`, versi semasa **v1.0.0** (teks versi dibaca terus daripada `versionName` melalui `Updater.installed()`; `versionCode`/`versionName` dalam `app/build.gradle.kts`, **naikkan versionCode setiap keluaran**)
+- Pakej: `com.aiisland.app`, versi semasa **v1.0.1** (teks versi dibaca terus daripada `versionName` melalui `Updater.installed()`; `versionCode`/`versionName` dalam `app/build.gradle.kts`, **naikkan versionCode setiap keluaran**)
 - Stack: Kotlin + Jetpack Compose, minSdk 26, targetSdk/compileSdk 35
 - Pemilik hanya ada telefon (tiada PC). Semua kerja melalui GitHub web/mobile + GitHub Actions.
 
@@ -85,6 +85,7 @@ Semak juga kurungan `{}` `()` seimbang dalam setiap fail yang diubah.
 ## Isu terbuka / idea seterusnya
 - Pastikan update dipasang atas versi lama tanpa uninstall (keystore tetap sudah disahkan sama; jika masih gagal, tambah langkah cetak SHA-256 APK dalam workflow).
 - Ringer silent perlu kebenaran "Jangan Ganggu"; tanpa itu butang mod bunyi hanya pusing Berdering/Getar.
+- Kad besar (Mode.INFO, `InfoCard`) = susunan "Robot besar": komen Mochi datang dari `mochiSays()` (urutan keutamaan dalam fungsi tu). Tambah situasi baru di situ + kunci `say_*` dalam 3 bahasa.
 - Sembang AI kini hanya arahan tempatan (pemasa, jam randik, lampu suluh, bateri) dalam `reply()` di `Screens.kt`.
 - Belum ada: jawapan AI (guna proksi backend untuk kunci API Claude, jangan letak kunci dalam APK), "Hey Mochi", rakaman skrin/hotspot sebagai aktiviti hidup. Format notifikasi Maps berbeza ikut versi/bahasa: jika jarak/arahan tertukar, laras `handleNav()`.
 - Repo mesti kekal **public** untuk kemas kini dalam app. Tukar nama/watak sebelum publish.

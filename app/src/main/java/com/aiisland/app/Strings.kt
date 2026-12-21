@@ -241,7 +241,22 @@ object L {
         "upd_ready" to "Sedia dipasang · tekan Pasang",
         "upd_section" to "Kemas kini",
         "upd_title" to "Kemas kini ada",
-        "whats_new_local" to "• Reka bentuk app baru: Menu, Sembang AI, Alat dan Tetapan.\n• Kapsul licin macam iPhone: tak melompat, tiada kotak hitam kosong.\n• Wajah Mochi dalam kapsul jadi dua mata bercahaya.\n• Buih aktiviti kedua tercabut dengan kesan cecair (Android 12+).\n• Tekan di luar kad untuk tutup.\n• Kemas kini dalam app terus dari GitHub."
+        "whats_new_local" to "• Reka bentuk app baru: Menu, Sembang AI, Alat dan Tetapan.\n• Kapsul licin macam iPhone: tak melompat, tiada kotak hitam kosong.\n• Wajah Mochi dalam kapsul jadi dua mata bercahaya.\n• Buih aktiviti kedua tercabut dengan kesan cecair (Android 12+).\n• Tekan di luar kad untuk tutup.\n• Kemas kini dalam app terus dari GitHub.",
+        "say_giggle" to "Hehe! Geli lah… jangan cucuk aku!",
+        "say_timer" to "Pemasa berjalan: {0} lagi. Jom fokus!",
+        "say_stopwatch" to "Jam randik: {0}. Teruskan!",
+        "say_torch" to "Lampu suluh hidup. Terang benderang!",
+        "say_full" to "Bateri penuh! Boleh cabut cas.",
+        "say_charging" to "Tengah cas… {0}%. Sedapnya!",
+        "say_low" to "Bateri tinggal {0}%. Cas aku cepat!",
+        "say_music" to "Sedap lagu ni: {0}",
+        "say_silent" to "Mod senyap. Aku diam-diam je.",
+        "say_late" to "Dah lewat malam… jom tidur.",
+        "say_morning" to "Selamat pagi! Bateri {0}%, jom mula hari.",
+        "say_afternoon" to "Petang yang tenang. Bateri {0}%.",
+        "say_evening" to "Malam yang santai. Bateri {0}%.",
+        "bat_short" to "Bat",
+        "tile_torch" to "Lampu"
     )
 
     private val en = mapOf(
@@ -480,7 +495,22 @@ object L {
         "upd_ready" to "Ready to install · tap Install",
         "upd_section" to "Update",
         "upd_title" to "Update available",
-        "whats_new_local" to "• A brand new app design: Menu, AI Chat, Tools and Settings.\n• A capsule as smooth as iPhone: no jumping, no empty black box.\n• Mochi's face in the capsule is now two glowing eyes.\n• The second activity bubble pops off with a liquid effect (Android 12+).\n• Tap outside the card to close it.\n• In-app updates straight from GitHub."
+        "whats_new_local" to "• A brand new app design: Menu, AI Chat, Tools and Settings.\n• A capsule as smooth as iPhone: no jumping, no empty black box.\n• Mochi's face in the capsule is now two glowing eyes.\n• The second activity bubble pops off with a liquid effect (Android 12+).\n• Tap outside the card to close it.\n• In-app updates straight from GitHub.",
+        "say_giggle" to "Hehe! That tickles… stop poking me!",
+        "say_timer" to "Timer running: {0} left. Stay focused!",
+        "say_stopwatch" to "Stopwatch: {0}. Keep going!",
+        "say_torch" to "Flashlight on. Nice and bright!",
+        "say_full" to "Battery full! You can unplug now.",
+        "say_charging" to "Charging… {0}%. Feels good!",
+        "say_low" to "Battery at {0}%. Charge me soon!",
+        "say_music" to "Great song: {0}",
+        "say_silent" to "Silent mode. I'll keep quiet.",
+        "say_late" to "It's late… time to sleep.",
+        "say_morning" to "Good morning! Battery {0}%, let's go.",
+        "say_afternoon" to "A calm afternoon. Battery {0}%.",
+        "say_evening" to "A relaxed evening. Battery {0}%.",
+        "bat_short" to "Bat",
+        "tile_torch" to "Light"
     )
 
     private val zh = mapOf(
@@ -719,7 +749,22 @@ object L {
         "upd_ready" to "可以安装 · 点按安装",
         "upd_section" to "更新",
         "upd_title" to "有更新",
-        "whats_new_local" to "• 全新应用设计：菜单、AI 聊天、工具和设置。\n• 像 iPhone 一样流畅的胶囊：不跳动、没有空黑框。\n• 胶囊里的 Mochi 脸变成两只发光的眼睛。\n• 第二个活动气泡以液体效果分离（Android 12+）。\n• 点按卡片外部即可关闭。\n• 直接从 GitHub 进行应用内更新。"
+        "whats_new_local" to "• 全新应用设计：菜单、AI 聊天、工具和设置。\n• 像 iPhone 一样流畅的胶囊：不跳动、没有空黑框。\n• 胶囊里的 Mochi 脸变成两只发光的眼睛。\n• 第二个活动气泡以液体效果分离（Android 12+）。\n• 点按卡片外部即可关闭。\n• 直接从 GitHub 进行应用内更新。",
+        "say_giggle" to "嘿嘿！好痒……别戳我啦！",
+        "say_timer" to "计时进行中：还剩 {0}。专注！",
+        "say_stopwatch" to "秒表：{0}。继续加油！",
+        "say_torch" to "手电筒已打开。好亮！",
+        "say_full" to "电池已充满！可以拔掉了。",
+        "say_charging" to "正在充电……{0}%。好舒服！",
+        "say_low" to "电量只剩 {0}%。快给我充电！",
+        "say_music" to "好听的歌：{0}",
+        "say_silent" to "静音模式。我会安静的。",
+        "say_late" to "夜深了……该睡觉了。",
+        "say_morning" to "早上好！电量 {0}%，开始新的一天。",
+        "say_afternoon" to "宁静的下午。电量 {0}%。",
+        "say_evening" to "轻松的夜晚。电量 {0}%。",
+        "bat_short" to "电量",
+        "tile_torch" to "手电"
     )
 
     fun t(k: String, vararg a: String): String {

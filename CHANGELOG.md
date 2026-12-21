@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.1 (versionCode 101) · 2026-12-21
+Kad besar baru: **"Robot besar"** (gabungan Pusat Kawalan + Mochi Bercakap).
+- **Mochi besar di kiri** dengan cahaya warna mood dan cip mood. Tekan = Mochi ketawa dan melompat; tekan lama = buka app.
+- **Mochi bercakap** ikut keadaan sebenar telefon: pemasa/jam randik, lampu suluh, cas & bateri penuh, bateri lemah, lagu sedang main, mod senyap, dan waktu (pagi, petang, malam, lewat malam). Komen bertukar dengan animasi.
+- Jam besar + bar Bateri dan RAM.
+- **4 butang pil berlabel** yang bertukar warna bila hidup: Lampu, mod bunyi (Berdering/Getar/Senyap), Pemasa (tunjuk masa mengira turun) dan Suara.
+
 ## v1.0.0 (versionCode 100) · 2026-12-20
 Reka bentuk semula penuh: kapsul dan app.
 
