@@ -251,7 +251,7 @@ fun Island(phone: Phone) {
     }
 
     // Mod Jangan Ganggu aktif: aktiviti hidup kekal dalam kapsul, tapi kad tidak kembang sendiri.
-    fun quiet(): Boolean = phone.dnd && Bus.respectDnd.value
+    fun quiet(): Boolean = phone.dnd && Bus.dndMode.value != 0
 
     fun idle(): Boolean {
         return Bus.note.value == null && Bus.voice.value == Voice.IDLE && Bus.call.value == null

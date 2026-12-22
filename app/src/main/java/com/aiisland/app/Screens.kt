@@ -1378,9 +1378,10 @@ private fun LiveSwitches(modifier: Modifier) {
                 }
             }
         }
-        val dnd by Bus.respectDnd
+        val dndMode by Bus.dndMode
+        val dndNow by Bus.dndNow
         Box(Modifier.fillMaxWidth().height(1.dp).background(K.Line))
-        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier
                     .size(32.dp)
@@ -1391,14 +1392,28 @@ private fun LiveSwitches(modifier: Modifier) {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(L.t("dnd_respect"), color = K.Text, fontSize = 15.sp)
-                Text(L.t("dnd_respect_sub"), color = K.Sub, fontSize = 12.sp, lineHeight = 16.sp)
-            }
-            Spacer(Modifier.width(8.dp))
-            Toggle(dnd) {
-                Bus.respectDnd.value = it
-                Bus.save(ctx)
+                Text(
+                    if (dndNow) L.t("dnd_now_on") else L.t("dnd_now_off"),
+                    color = if (dndNow) K.Lilac else K.Sub,
+                    fontSize = 12.sp
+                )
             }
         }
+        Seg(listOf(L.t("dnd_mode_off"), L.t("dnd_mode_sys"), L.t("dnd_mode_all")), dndMode) {
+            Bus.dndMode.value = it
+            Bus.save(ctx)
+        }
+        Text(
+            when (dndMode) {
+                0 -> L.t("dnd_mode_off_sub")
+                1 -> L.t("dnd_mode_sys_sub")
+                else -> L.t("dnd_mode_all_sub")
+            },
+            color = K.Sub,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            modifier = Modifier.padding(top = 8.dp, bottom = 6.dp)
+        )
     }
 }
 
