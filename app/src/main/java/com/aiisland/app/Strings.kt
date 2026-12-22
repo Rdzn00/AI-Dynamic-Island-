@@ -258,7 +258,15 @@ object L {
         "bat_short" to "Bat",
         "tile_torch" to "Lampu",
         "dnd_respect" to "Ikut Jangan Ganggu",
-        "dnd_respect_sub" to "Bila DND hidup, notifikasi yang disekat tak muncul dan kad tak kembang sendiri"
+        "dnd_respect_sub" to "Kad juga tak kembang sendiri semasa DND",
+        "dnd_now_on" to "Sekarang: Jangan Ganggu HIDUP",
+        "dnd_now_off" to "Sekarang: Jangan Ganggu mati",
+        "dnd_mode_off" to "Mati",
+        "dnd_mode_sys" to "Pengecualian",
+        "dnd_mode_all" to "Sorok semua",
+        "dnd_mode_off_sub" to "Island abaikan DND: semua notifikasi tetap muncul.",
+        "dnd_mode_sys_sub" to "Hanya notifikasi yang dibenarkan DND (kenalan berbintang, app dibenarkan) dan yang sistem pop up akan muncul.",
+        "dnd_mode_all_sub" to "Bila DND hidup, tiada notifikasi muncul di island. Panggilan yang dibenarkan berdering tetap muncul."
     )
 
     private val en = mapOf(
@@ -514,7 +522,15 @@ object L {
         "bat_short" to "Bat",
         "tile_torch" to "Light",
         "dnd_respect" to "Follow Do Not Disturb",
-        "dnd_respect_sub" to "When DND is on, blocked notifications stay hidden and cards don't pop open"
+        "dnd_respect_sub" to "When DND is on, blocked notifications stay hidden and cards don't pop open",
+        "dnd_now_on" to "Now: Do Not Disturb is ON",
+        "dnd_now_off" to "Now: Do Not Disturb is off",
+        "dnd_mode_off" to "Off",
+        "dnd_mode_sys" to "Exceptions",
+        "dnd_mode_all" to "Hide all",
+        "dnd_mode_off_sub" to "The island ignores DND: all notifications still show.",
+        "dnd_mode_sys_sub" to "Only notifications allowed by DND (starred contacts, allowed apps) that the system would pop up will show.",
+        "dnd_mode_all_sub" to "While DND is on, no notifications show on the island. Calls allowed to ring still show."
     )
 
     private val zh = mapOf(
@@ -770,7 +786,15 @@ object L {
         "bat_short" to "电量",
         "tile_torch" to "手电",
         "dnd_respect" to "遵循勿扰模式",
-        "dnd_respect_sub" to "开启勿扰时，被屏蔽的通知不显示，卡片也不会自动展开"
+        "dnd_respect_sub" to "开启勿扰时，被屏蔽的通知不显示，卡片也不会自动展开",
+        "dnd_now_on" to "当前：勿扰模式已开启",
+        "dnd_now_off" to "当前：勿扰模式已关闭",
+        "dnd_mode_off" to "关闭",
+        "dnd_mode_sys" to "例外",
+        "dnd_mode_all" to "全部隐藏",
+        "dnd_mode_off_sub" to "岛忽略勿扰：所有通知照常显示。",
+        "dnd_mode_sys_sub" to "只显示勿扰允许（星标联系人、允许的应用）且系统会弹出的通知。",
+        "dnd_mode_all_sub" to "开启勿扰时，岛上不显示任何通知。允许响铃的来电仍会显示。"
     )
 
     fun t(k: String, vararg a: String): String {

@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.0.3 (versionCode 103) · 2026-12-22
+Pembetulan DND lebih ketat (notifikasi masih muncul semasa DND pada sesetengah telefon, cth ColorOS/OxygenOS).
+- **Lalai baru "Sorok semua":** bila Jangan Ganggu hidup, tiada notifikasi langsung muncul di island. Panggilan yang dibenarkan berdering tetap muncul.
+- **"Pengecualian":** hanya notifikasi yang dibenarkan DND *dan* yang sistem sendiri akan pop up.
+- **"Mati":** island abaikan DND.
+- DND dikesan daripada dua sumber (NotificationManager + listener) kerana sesetengah telefon melaporkannya berbeza.
+- Tetapan › Aktiviti hidup kini tunjuk status DND semasa ("Sekarang: Jangan Ganggu HIDUP").
+
 ## v1.0.2 (versionCode 102) · 2026-12-22
 Pembetulan: **mod Jangan Ganggu (DND) kini dihormati** (dilaporkan oleh pengguna).
 - Notifikasi dan panggilan masuk yang disekat DND **tidak lagi muncul** di island. Keputusan diambil daripada sistem Android sendiri, jadi pengecualian DND kau (kenalan berbintang, panggilan berulang, app yang dibenarkan) tetap jalan.

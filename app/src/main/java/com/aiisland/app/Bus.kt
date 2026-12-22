@@ -116,8 +116,10 @@ object Bus {
     val cardScale = mutableStateOf(100)
     val haptic = mutableStateOf(1)
     val glow = mutableStateOf(true)
-    // true = ikut mod Jangan Ganggu (notifikasi yang disekat DND tidak muncul, kad tak kembang sendiri).
-    val respectDnd = mutableStateOf(true)
+    // Mod Jangan Ganggu: 0 = abaikan DND, 1 = ikut pengecualian sistem, 2 = sorok semua (lalai).
+    val dndMode = mutableStateOf(2)
+    // DND sedang hidup (dikesan oleh IslandService), untuk dipapar dalam Tetapan.
+    val dndNow = mutableStateOf(false)
     val ringer = mutableStateOf(2)
     val level = mutableStateOf(0f)
     val torch = mutableStateOf(false)
@@ -140,7 +142,7 @@ object Bus {
         cardScale.value = p.getInt("cardScale", 100)
         haptic.value = p.getInt("haptic", 1)
         glow.value = p.getBoolean("glow", true)
-        respectDnd.value = p.getBoolean("dndRespect", true)
+        dndMode.value = p.getInt("dndMode", if (p.getBoolean("dndRespect", true)) 2 else 0)
         liveOff.value = (p.getStringSet("liveOff", emptySet()) ?: emptySet()).toSet()
         blockOn.value = p.getBoolean("block", true)
         blocked.value = (p.getStringSet("blocked", emptySet()) ?: emptySet()).toSet()
@@ -158,7 +160,7 @@ object Bus {
             .putInt("cardScale", cardScale.value)
             .putInt("haptic", haptic.value)
             .putBoolean("glow", glow.value)
-            .putBoolean("dndRespect", respectDnd.value)
+            .putInt("dndMode", dndMode.value)
             .putStringSet("liveOff", liveOff.value)
             .putBoolean("block", blockOn.value)
             .putStringSet("blocked", blocked.value)

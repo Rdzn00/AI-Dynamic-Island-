@@ -1,6 +1,7 @@
 package com.aiisland.app
 
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.RemoteInput
 import android.content.ComponentName
@@ -207,7 +208,7 @@ class NotificationService : NotificationListenerService() {
         val name = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val incoming = type == 1 || answer != null
         if (incoming) {
-            if (!dndBlocks(s)) Bus.call.value = CallInfo(s.key, name, answer, decline, n.contentIntent)
+            if (!dndBlocks(s, call = true)) Bus.call.value = CallInfo(s.key, name, answer, decline, n.contentIntent)
             return
         }
         val cur = Bus.call.value
@@ -232,16 +233,50 @@ class NotificationService : NotificationListenerService() {
     // Jangan Ganggu: guna keputusan sistem sendiri (Ranking.matchesInterruptionFilter), jadi
     // pengecualian yang pengguna tetapkan dalam DND (kenalan berbintang, panggilan berulang,
     // app tertentu) tetap dihormati. Notifikasi yang disekat DND tidak dipapar di island.
-    private fun dndBlocks(s: StatusBarNotification): Boolean {
-        if (!Bus.respectDnd.value) return false
-        val f = currentInterruptionFilter
-        if (f == INTERRUPTION_FILTER_ALL || f == INTERRUPTION_FILTER_UNKNOWN) return false
-        return try {
-            val r = Ranking()
-            if (currentRanking.getRanking(s.key, r)) !r.matchesInterruptionFilter() else true
+    // Sesetengah telefon (cth ColorOS/OxygenOS) melaporkan DND berbeza kepada listener, jadi semak
+    // kedua-dua sumber: NotificationManager dan listener sendiri.
+    private fun dndOn(): Boolean {
+        fun on(x: Int): Boolean = x != NotificationManager.INTERRUPTION_FILTER_ALL &&
+            x != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
+        val a = try {
+            getSystemService(NotificationManager::class.java).currentInterruptionFilter
         } catch (e: Exception) {
-            true
+            NotificationManager.INTERRUPTION_FILTER_UNKNOWN
         }
+        val b = try {
+            currentInterruptionFilter
+        } catch (e: Exception) {
+            INTERRUPTION_FILTER_UNKNOWN
+        }
+        return on(a) || on(b) || Bus.dndNow.value
+    }
+
+    // Bit "jangan pop up" dalam Ranking.suppressedVisualEffects (Policy.SUPPRESSED_EFFECT_*).
+    @Suppress("DEPRECATION")
+    private fun peekBits(): Int {
+        return if (Build.VERSION.SDK_INT >= 28) {
+            NotificationManager.Policy.SUPPRESSED_EFFECT_PEEK or NotificationManager.Policy.SUPPRESSED_EFFECT_SCREEN_ON
+        } else {
+            NotificationManager.Policy.SUPPRESSED_EFFECT_SCREEN_ON
+        }
+    }
+
+    // call = true untuk panggilan masuk: dibenarkan jika sistem benarkan telefon berdering.
+    // Mod 2 (sorok semua): tiada notifikasi biasa langsung semasa DND.
+    // Mod 1 (ikut pengecualian): hanya yang sistem benarkan DAN sistem sendiri akan pop up.
+    private fun dndBlocks(s: StatusBarNotification, call: Boolean = false): Boolean {
+        val mode = Bus.dndMode.value
+        if (mode == 0 || !dndOn()) return false
+        val r = Ranking()
+        val known = try {
+            currentRanking.getRanking(s.key, r)
+        } catch (e: Exception) {
+            false
+        }
+        if (!known || !r.matchesInterruptionFilter()) return true
+        if (call) return false
+        if (mode == 2) return true
+        return (r.suppressedVisualEffects and peekBits()) != 0
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {

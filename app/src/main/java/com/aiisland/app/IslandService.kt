@@ -301,6 +301,7 @@ class IslandService : AccessibilityService(), SensorEventListener {
         val f = nm.currentInterruptionFilter
         val on = f != NotificationManager.INTERRUPTION_FILTER_ALL &&
             f != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
+        Bus.dndNow.value = on
         if (on != phone.value.dnd) {
             phone.value = phone.value.copy(dnd = on)
             if (announce) {
