@@ -251,6 +251,16 @@ class NotificationService : NotificationListenerService() {
         return on(a) || on(b) || Bus.dndNow.value
     }
 
+    // Bit "jangan pop up" dalam Ranking.suppressedVisualEffects (Policy.SUPPRESSED_EFFECT_*).
+    @Suppress("DEPRECATION")
+    private fun peekBits(): Int {
+        return if (Build.VERSION.SDK_INT >= 28) {
+            NotificationManager.Policy.SUPPRESSED_EFFECT_PEEK or NotificationManager.Policy.SUPPRESSED_EFFECT_SCREEN_ON
+        } else {
+            NotificationManager.Policy.SUPPRESSED_EFFECT_SCREEN_ON
+        }
+    }
+
     // call = true untuk panggilan masuk: dibenarkan jika sistem benarkan telefon berdering.
     // Mod 2 (sorok semua): tiada notifikasi biasa langsung semasa DND.
     // Mod 1 (ikut pengecualian): hanya yang sistem benarkan DAN sistem sendiri akan pop up.
@@ -266,9 +276,7 @@ class NotificationService : NotificationListenerService() {
         if (!known || !r.matchesInterruptionFilter()) return true
         if (call) return false
         if (mode == 2) return true
-        val peek = NotificationListenerService.SUPPRESSED_EFFECT_PEEK or
-            NotificationListenerService.SUPPRESSED_EFFECT_SCREEN_ON
-        return (r.suppressedVisualEffects and peek) != 0
+        return (r.suppressedVisualEffects and peekBits()) != 0
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
