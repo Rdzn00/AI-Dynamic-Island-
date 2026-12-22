@@ -1378,6 +1378,27 @@ private fun LiveSwitches(modifier: Modifier) {
                 }
             }
         }
+        val dnd by Bus.respectDnd
+        Box(Modifier.fillMaxWidth().height(1.dp).background(K.Line))
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(K.Lilac.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center
+            ) { Ico("moon", K.Lilac, 18.dp) }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(L.t("dnd_respect"), color = K.Text, fontSize = 15.sp)
+                Text(L.t("dnd_respect_sub"), color = K.Sub, fontSize = 12.sp, lineHeight = 16.sp)
+            }
+            Spacer(Modifier.width(8.dp))
+            Toggle(dnd) {
+                Bus.respectDnd.value = it
+                Bus.save(ctx)
+            }
+        }
     }
 }
 

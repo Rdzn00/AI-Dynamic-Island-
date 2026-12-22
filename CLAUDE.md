@@ -5,7 +5,7 @@ Letak fail ini di root repo (`Rdzn00/AI-Dynamic-Island-`). Claude Code akan baca
 ## Apa app ni
 Robot mascot "Mochi" duduk dalam pill di kamera cutout. Pill mengembang jadi kad untuk notifikasi, muzik, panggilan, cas, Face ID, balas suara/teks, dan kad status besar dengan butang pantas. Terinspirasi daripada Coucou (github.com/louis-cfm/coucou). Nama/watak "Mochi" milik penulis Coucou: OK untuk guna peribadi, tukar nama sebelum publish.
 
-- Pakej: `com.aiisland.app`, versi semasa **v1.0.1** (teks versi dibaca terus daripada `versionName` melalui `Updater.installed()`; `versionCode`/`versionName` dalam `app/build.gradle.kts`, **naikkan versionCode setiap keluaran**)
+- Pakej: `com.aiisland.app`, versi semasa **v1.0.2** (teks versi dibaca terus daripada `versionName` melalui `Updater.installed()`; `versionCode`/`versionName` dalam `app/build.gradle.kts`, **naikkan versionCode setiap keluaran**)
 - Stack: Kotlin + Jetpack Compose, minSdk 26, targetSdk/compileSdk 35
 - Pemilik hanya ada telefon (tiada PC). Semua kerja melalui GitHub web/mobile + GitHub Actions.
 
@@ -40,7 +40,8 @@ Jumlah baris di atas boleh dipakai untuk kesan kandungan berganda (ralat "Confli
 2. `Island.kt` (v1.0): kandungan setiap mod dilukis pada **saiz akhir** (`sz(m)` = asas x `Bus.cardScale`) dari atas-tengah dan **dipotong oleh bentuk** semasa kembang. Peralihan isi guna `AnimatedContent`: isi lama pudar 120 ms, isi baru masuk dengan kabur 8dp→0 + skala 0.9→1 (lewat 80 ms). Sudut = `min(h/2, 42 x skala)` daripada tinggi semasa (bukan animasi sendiri). Spring `Bus.bounce`: 0 lembut (1.0/200), 1 iOS (0.82/224, lalai), 2 jelly (0.55/260).
 3. Semua teks UI melalui `L.t("kunci")`. Kunci baru **mesti** ada dalam ketiga-tiga peta `ms`, `en`, `zh`.
 4. Tiada Bank App Shield (sengaja dibuang). Jangan tambah semula.
-5. Fungsi sedia ada yang mesti terus berfungsi: Face ID scan, panggilan masuk Angkat/Tolak, balas Teks/Suara dengan butang Hantar manual (tiada had 10 saat semasa mendengar), tekan notifikasi untuk buka app, seret untuk buang, tekan lama untuk suara, pemasa/jam randik, panggilan berjalan, buih aktiviti kedua (leret kapsul untuk tukar).
+5. DND: `NotificationService.dndBlocks()` guna `Ranking.matchesInterruptionFilter()` (jangan buat senarai sendiri); `Island.quiet()` halang kad kembang sendiri semasa DND. Kedua-duanya ikut `Bus.respectDnd`.
+5b. Fungsi sedia ada yang mesti terus berfungsi: Face ID scan, panggilan masuk Angkat/Tolak, balas Teks/Suara dengan butang Hantar manual (tiada had 10 saat semasa mendengar), tekan notifikasi untuk buka app, seret untuk buang, tekan lama untuk suara, pemasa/jam randik, panggilan berjalan, buih aktiviti kedua (leret kapsul untuk tukar).
 7. Gaya iOS: kapsul melebar `pw + 88` bila ada aktiviti hidup (CALL > NAV > CLOCK > PROGRESS > MUSIC; CHARGE tak melebar; boleh dimatikan melalui `Bus.liveOff`). Kapsul rehat = dua mata Mochi (`MochiEyes`), bukan robot. Buih kedua diletak dengan `offset` dari tengah; kesan goo = `RenderEffect` kabur + ambang alfa pada lapisan bentuk sahaja (API 31+, hanya bila tertutup dan buih ada). Tekan di luar kad = tutup. Cahaya tepi dalam `drawWithContent` (baca `pulse.value` dalam fasa lukis sahaja).
 8. Kemas kini dalam app bergantung pada repo **public** dan release yang ada aset `.apk` (workflow melampirkannya). Tag `V1.2.3` dibanding dengan `versionName`.
 6. Haptic: guna `buzz(view, Bus.haptic.value, firm)`; jangan panggil `performHapticFeedback` terus.
@@ -60,6 +61,9 @@ for n in ['ms','en','zh']:
 PY
 ```
 Semak juga kurungan `{}` `()` seimbang dalam setiap fail yang diubah.
+
+## Ujian manual selepas pasang (v1.0.2)
+- Hidupkan Jangan Ganggu: hantar mesej WhatsApp ke telefon. Island TIDAK boleh tunjuk banner. Kenalan/app yang dibenarkan dalam tetapan DND patut masih muncul. Matikan Tetapan › Ikut Jangan Ganggu: banner muncul semula.
 
 ## Ujian manual selepas pasang (v1.0.0)
 - Kapsul: tekan untuk kembang/kecut berkali-kali. Kapsul TIDAK boleh bergerak ke kiri/kanan, dan tiada kotak hitam kosong. Tekan di luar kad untuk tutup.

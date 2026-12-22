@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.2 (versionCode 102) · 2026-12-22
+Pembetulan: **mod Jangan Ganggu (DND) kini dihormati** (dilaporkan oleh pengguna).
+- Notifikasi dan panggilan masuk yang disekat DND **tidak lagi muncul** di island. Keputusan diambil daripada sistem Android sendiri, jadi pengecualian DND kau (kenalan berbintang, panggilan berulang, app yang dibenarkan) tetap jalan.
+- Semasa DND, kad **tidak kembang sendiri** untuk lagu baru, navigasi atau cas. Aktiviti hidup (muzik, pemasa, muat turun, Maps) masih duduk senyap dalam kapsul.
+- Suis baru: **Tetapan › Aktiviti hidup › Ikut Jangan Ganggu** (hidup secara lalai).
+
 ## v1.0.1 (versionCode 101) · 2026-12-21
 Kad besar baru: **"Robot besar"** (gabungan Pusat Kawalan + Mochi Bercakap).
 - **Mochi besar di kiri** dengan cahaya warna mood dan cip mood. Tekan = Mochi ketawa dan melompat; tekan lama = buka app.
