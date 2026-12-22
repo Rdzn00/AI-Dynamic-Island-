@@ -256,7 +256,9 @@ object L {
         "say_afternoon" to "Petang yang tenang. Bateri {0}%.",
         "say_evening" to "Malam yang santai. Bateri {0}%.",
         "bat_short" to "Bat",
-        "tile_torch" to "Lampu"
+        "tile_torch" to "Lampu",
+        "dnd_respect" to "Ikut Jangan Ganggu",
+        "dnd_respect_sub" to "Bila DND hidup, notifikasi yang disekat tak muncul dan kad tak kembang sendiri"
     )
 
     private val en = mapOf(
@@ -510,7 +512,9 @@ object L {
         "say_afternoon" to "A calm afternoon. Battery {0}%.",
         "say_evening" to "A relaxed evening. Battery {0}%.",
         "bat_short" to "Bat",
-        "tile_torch" to "Light"
+        "tile_torch" to "Light",
+        "dnd_respect" to "Follow Do Not Disturb",
+        "dnd_respect_sub" to "When DND is on, blocked notifications stay hidden and cards don't pop open"
     )
 
     private val zh = mapOf(
@@ -764,7 +768,9 @@ object L {
         "say_afternoon" to "宁静的下午。电量 {0}%。",
         "say_evening" to "轻松的夜晚。电量 {0}%。",
         "bat_short" to "电量",
-        "tile_torch" to "手电"
+        "tile_torch" to "手电",
+        "dnd_respect" to "遵循勿扰模式",
+        "dnd_respect_sub" to "开启勿扰时，被屏蔽的通知不显示，卡片也不会自动展开"
     )
 
     fun t(k: String, vararg a: String): String {

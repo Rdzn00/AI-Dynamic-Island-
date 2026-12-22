@@ -207,7 +207,7 @@ class NotificationService : NotificationListenerService() {
         val name = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val incoming = type == 1 || answer != null
         if (incoming) {
-            Bus.call.value = CallInfo(s.key, name, answer, decline, n.contentIntent)
+            if (!dndBlocks(s)) Bus.call.value = CallInfo(s.key, name, answer, decline, n.contentIntent)
             return
         }
         val cur = Bus.call.value
@@ -226,6 +226,21 @@ class NotificationService : NotificationListenerService() {
         } else {
             val lc = Bus.liveCall.value
             if (lc != null && lc.key == s.key) Bus.liveCall.value = null
+        }
+    }
+
+    // Jangan Ganggu: guna keputusan sistem sendiri (Ranking.matchesInterruptionFilter), jadi
+    // pengecualian yang pengguna tetapkan dalam DND (kenalan berbintang, panggilan berulang,
+    // app tertentu) tetap dihormati. Notifikasi yang disekat DND tidak dipapar di island.
+    private fun dndBlocks(s: StatusBarNotification): Boolean {
+        if (!Bus.respectDnd.value) return false
+        val f = currentInterruptionFilter
+        if (f == INTERRUPTION_FILTER_ALL || f == INTERRUPTION_FILTER_UNKNOWN) return false
+        return try {
+            val r = Ranking()
+            if (currentRanking.getRanking(s.key, r)) !r.matchesInterruptionFilter() else true
+        } catch (e: Exception) {
+            true
         }
     }
 
@@ -337,6 +352,7 @@ class NotificationService : NotificationListenerService() {
             val ri = a.remoteInputs
             ri != null && ri.isNotEmpty()
         }
+        if (dndBlocks(s)) return
         Bus.note.value = Note(
             System.nanoTime(),
             s.key,

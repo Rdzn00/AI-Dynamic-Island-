@@ -250,6 +250,9 @@ fun Island(phone: Phone) {
         Bus.voice.value = Voice.IDLE
     }
 
+    // Mod Jangan Ganggu aktif: aktiviti hidup kekal dalam kapsul, tapi kad tidak kembang sendiri.
+    fun quiet(): Boolean = phone.dnd && Bus.respectDnd.value
+
     fun idle(): Boolean {
         return Bus.note.value == null && Bus.voice.value == Voice.IDLE && Bus.call.value == null
     }
@@ -300,7 +303,7 @@ fun Island(phone: Phone) {
     }
     LaunchedEffect(media?.title) {
         val md = media
-        if (mseen && md != null && md.playing && md.title.isNotEmpty() && Bus.liveOn("music")) {
+        if (mseen && md != null && md.playing && md.title.isNotEmpty() && Bus.liveOn("music") && !quiet()) {
             focus = Live.MUSIC
             open = true
             activity += 1
@@ -323,7 +326,7 @@ fun Island(phone: Phone) {
     LaunchedEffect(chargeKey) {
         if (chargeKey == 0) {
             chargeShow = false
-        } else if (seen && Bus.liveOn("charge")) {
+        } else if (seen && Bus.liveOn("charge") && !quiet()) {
             chargeShow = true
             open = true
             activity += 1
@@ -364,7 +367,7 @@ fun Island(phone: Phone) {
     }
     // Navigasi baru bermula: kembang sekejap macam iOS.
     LaunchedEffect(nav?.key) {
-        if (nav != null && Bus.liveOn("nav") && !open) {
+        if (nav != null && Bus.liveOn("nav") && !open && !quiet()) {
             focus = Live.NAV
             open = true
             activity += 1
