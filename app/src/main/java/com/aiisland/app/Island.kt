@@ -212,7 +212,8 @@ fun Island(phone: Phone) {
     val scope = rememberCoroutineScope()
     val dragX = remember { Animatable(0f) }
     val dragY = remember { Animatable(0f) }
-    // Leretan atas kapsul tertutup: x, y, 1 = panel sudah dibuka, 1 = bermula di separuh kanan.
+    // Leretan atas kapsul tertutup: x, y, 1 = cukup jauh untuk buka panel, 1 = bermula di separuh kanan.
+    // Panel dibuka bila jari diangkat: jika lebih awal, Android 14 menutupnya semula semasa jari dilepaskan.
     val swipe = remember { floatArrayOf(0f, 0f, 0f, 0f) }
     // Kad dibuka oleh jari pengguna (bukan kembang sendiri): sentuhan di luar akan menutupnya.
     var byHand by remember { mutableStateOf(false) }
@@ -753,20 +754,15 @@ fun Island(phone: Phone) {
             .pointerInput(Unit) {
                 // Buih dan celah di kanan kapsul: leret turun juga buka panel. Kapsul/kad ada pengendali sendiri.
                 var sum = 0f
-                var done = false
                 detectVerticalDragGestures(
-                    onDragStart = {
-                        sum = 0f
-                        done = open
+                    onDragStart = { sum = 0f },
+                    onDragEnd = {
+                        if (!open && sum > 18.dp.toPx()) {
+                            buzz(view, Bus.haptic.value, true)
+                            Bus.openPanel(true)
+                        }
                     }
-                ) { _, dy ->
-                    sum += dy
-                    if (!done && sum > 18.dp.toPx()) {
-                        done = true
-                        buzz(view, Bus.haptic.value, true)
-                        Bus.openPanel(true)
-                    }
-                }
+                ) { _, dy -> sum += dy }
             },
         contentAlignment = Alignment.TopCenter
     ) {
@@ -850,7 +846,9 @@ fun Island(phone: Phone) {
                         },
                         onDragEnd = {
                             if (!open) {
-                                if (swipe[2] == 0f && abs(swipe[0]) > 80f && countNow.value >= 2) {
+                                if (swipe[2] == 1f) {
+                                    Bus.openPanel(swipe[3] == 1f)
+                                } else if (abs(swipe[0]) > 80f && countNow.value >= 2) {
                                     swap = !swap
                                     buzz(view, Bus.haptic.value, false)
                                 }
@@ -892,7 +890,6 @@ fun Island(phone: Phone) {
                             if (swipe[2] == 0f && swipe[1] > 18.dp.toPx() && swipe[1] > abs(swipe[0])) {
                                 swipe[2] = 1f
                                 buzz(view, Bus.haptic.value, true)
-                                Bus.openPanel(swipe[3] == 1f)
                             }
                         }
                     }

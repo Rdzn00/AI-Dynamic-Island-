@@ -198,6 +198,12 @@ time.sleep(3.5)
 ruj_qs = Skrin()
 gambar("02_rujukan_qs")
 tutup_panel()
+mochi(False)
+for jauh in (160, 400):
+    leret(CX - 35 * D, KY, CX - 35 * D, KY + jauh * D)
+    print(f"  kawalan tanpa Mochi, leret {jauh}dp dari tempat kapsul:", "buka" if tunggu(panel_buka, 3) else "tutup")
+    tutup_panel()
+mochi(True)
 for nama, x in (("kiri", CX - 35 * D), ("kanan", CX + 35 * D)):
     leret(x, KY, x, KY + 160 * D)
     ok = tunggu(panel_buka, 5)
@@ -211,7 +217,7 @@ for nama, x in (("kiri", CX - 35 * D), ("kanan", CX + 35 * D)):
     a, b = beza(k, ruj_notif), beza(k, ruj_qs)
     jenis = "notifikasi" if a <= b else "quick settings"
     mahu = "notifikasi" if nama == "kiri" else "quick settings"
-    semak(f"leret turun kapsul ({nama})", ok and jenis == mahu, f"{jenis} (beza {a:.1f}/{b:.1f})")
+    semak(f"leret turun kapsul ({nama})", ok and "tutup" not in jejak and jenis == mahu, f"{jenis} (beza {a:.1f}/{b:.1f})")
     tutup_panel()
 
 # --- 3. kad ----------------------------------------------------------------
