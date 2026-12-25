@@ -51,6 +51,17 @@ class Skrin:
         i = self.off + (int(y) * self.w + int(x)) * 4
         return max(self.d[i], self.d[i + 1], self.d[i + 2]) < 45
 
+    def cari(self, rgb, x1, x2, y1, y2, had=24):
+        """Pusat kawasan berwarna `rgb` dalam kotak (px), atau None."""
+        xs, ys = [], []
+        for y in range(int(y1), int(y2), 3):
+            for x in range(int(x1), int(x2), 3):
+                i = self.off + (y * self.w + x) * 4
+                if all(abs(self.d[i + k] - rgb[k]) < had for k in range(3)):
+                    xs.append(x)
+                    ys.append(y)
+        return (sum(xs) / len(xs), sum(ys) / len(ys)) if len(xs) > 8 else None
+
     def sampel(self):
         return self.d[self.off::997]
 
@@ -306,6 +317,30 @@ leret(CX - 50 * D, KY, CX + 50 * D, KY)
 time.sleep(1.5)
 gambar("10_tukar")
 semak("leret sisi tukar aktiviti", not kad_buka() and not panel_buka())
+
+# --- 7. app: Tetapan > Lapor masalah -------------------------------------------
+print("\n== App: Lapor masalah ==")
+CORAL, MINT = (255, 122, 107), (124, 240, 200)
+shell(f"am start -W -n {PKG}/.MainActivity")
+time.sleep(4)
+tap(W - 52 * D, H - 78 * D)
+time.sleep(2)
+for _ in range(5):
+    leret(CX, H * 0.75, CX, H * 0.2, 300)
+time.sleep(1.5)
+gambar("11_tetapan_bawah")
+at = Skrin().cari(CORAL, 20 * D, 90 * D, H * 0.3, H * 0.95)
+semak("baris Lapor masalah kelihatan", at is not None, at)
+if at:
+    tap(CX, at[1])
+    time.sleep(2)
+    gambar("12_lapor")
+    b = Skrin().cari(MINT, W * 0.2, W * 0.9, H * 0.4, H * 0.85)
+    semak("butang Salin kelihatan", b is not None, b)
+    if b:
+        tap(*b)
+        time.sleep(1.5)
+        gambar("13_disalin")
 
 log = shell("logcat -d -b crash")
 semak("tiada crash", PKG not in log, "" if PKG not in log else log[-3000:])
