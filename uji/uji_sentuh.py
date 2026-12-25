@@ -331,8 +331,8 @@ shell(f"am start -W -n {PKG}/.MainActivity")
 time.sleep(4)
 tap(W - 52 * D, H - 78 * D)
 time.sleep(2)
-for _ in range(5):
-    leret(CX, H * 0.75, CX, H * 0.2, 300)
+for _ in range(9):
+    leret(CX, H * 0.75, CX, H * 0.2, 500)
 time.sleep(1.5)
 gambar("11_tetapan_bawah")
 at = Skrin().cari(CORAL, 20 * D, 90 * D, H * 0.3, H * 0.95)
