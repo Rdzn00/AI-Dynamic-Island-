@@ -580,6 +580,7 @@ fun Island(phone: Phone) {
         if (open) {
             Bus.bigWin.value = true
         } else {
+            byHand = false
             delay(720L)
             if (!open) Bus.bigWin.value = false
         }
