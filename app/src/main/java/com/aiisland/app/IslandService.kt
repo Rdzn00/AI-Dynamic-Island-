@@ -32,6 +32,7 @@ import android.os.VibratorManager
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.util.Log
 import android.view.Display
 import android.view.Gravity
 import android.view.MotionEvent
@@ -228,7 +229,7 @@ class IslandService : AccessibilityService(), SensorEventListener {
         Bus.endVoice = { endVoice() }
         Bus.openPanel = { quick ->
             val ok = performGlobalAction(if (quick) GLOBAL_ACTION_QUICK_SETTINGS else GLOBAL_ACTION_NOTIFICATIONS)
-            android.util.Log.i("Mochi", "openPanel quick=$quick ok=$ok")
+            Log.i("Mochi", "openPanel quick=$quick ok=$ok")
         }
         Clock.init(this)
         Clock.onDone = { timerDone() }

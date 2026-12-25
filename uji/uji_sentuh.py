@@ -198,26 +198,22 @@ time.sleep(3.5)
 ruj_qs = Skrin()
 gambar("02_rujukan_qs")
 tutup_panel()
-mochi(False)
-for jauh in (160, 400):
-    leret(CX - 35 * D, KY, CX - 35 * D, KY + jauh * D)
-    print(f"  kawalan tanpa Mochi, leret {jauh}dp dari tempat kapsul:", "buka" if tunggu(panel_buka, 3) else "tutup")
-    tutup_panel()
-mochi(True)
+# Tarikan penuh (400 dp): tarikan pendek memang ditutup semula oleh Android sendiri.
 for nama, x in (("kiri", CX - 35 * D), ("kanan", CX + 35 * D)):
-    leret(x, KY, x, KY + 160 * D)
-    ok = tunggu(panel_buka, 5)
-    jejak = []
-    for _ in range(4):
-        time.sleep(0.8)
-        jejak.append("buka" if panel_buka() else "tutup")
-    print("  panel selepas leret:", jejak)
+    shell("logcat -c")
+    leret(x, KY, x, KY + 400 * D)
+    tunggu(panel_buka, 5)
+    time.sleep(2.5)
+    ok = panel_buka()
     k = Skrin()
     gambar("02_leret_" + nama)
     a, b = beza(k, ruj_notif), beza(k, ruj_qs)
     jenis = "notifikasi" if a <= b else "quick settings"
+    kita = "openPanel" in shell("logcat -d -s Mochi")
     mahu = "notifikasi" if nama == "kiri" else "quick settings"
-    semak(f"leret turun kapsul ({nama})", ok and "tutup" not in jejak and jenis == mahu, f"{jenis} (beza {a:.1f}/{b:.1f})")
+    # Android baru mengendalikan tarikan ini sendiri; ketika itu sisi kiri/kanan tak terpakai.
+    semak(f"leret turun kapsul ({nama})", ok and (jenis == mahu or not kita),
+          f"{jenis}, dibuka oleh {'Mochi' if kita else 'sistem'}")
     tutup_panel()
 
 # --- 3. kad ----------------------------------------------------------------

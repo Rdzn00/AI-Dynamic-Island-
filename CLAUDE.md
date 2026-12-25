@@ -13,7 +13,7 @@ Robot mascot "Mochi" duduk dalam pill di kamera cutout. Pill mengembang jadi kad
 - GitHub Actions (`.github/workflows/build.yml`): ubuntu-24.04, Java 17, Gradle 8.11.1, SDK 35, `gradle assembleDebug`.
 - Tandatangan tetap: `signing/debug.keystore` (alias `androiddebugkey`, password `android`), dikunci terus dalam `signingConfigs` di `app/build.gradle.kts`. **Jangan tukar** supaya update boleh dipasang atas versi lama tanpa uninstall. Workflow cetak SHA-256 APK; mesti `180bc018…aa4016`.
 - Sandbox Claude tak boleh compile Kotlin. Semak sendiri dengan baca log Actions.
-- `.github/workflows/uji-sentuh.yml` + `uji/uji_sentuh.py`: pasang APK pada telefon maya (API 30 & 34) dan cuba sentuhan sebenar. Jalan bila `app/` atau `uji/` berubah pada branch selain `main`. Gambar skrin ada dalam artifact `hasil-uji-api*`. Jangan guna `uiautomator` dalam ujian: ia mematikan AccessibilityService.
+- `.github/workflows/uji-sentuh.yml` + `uji/uji_sentuh.py`: pasang APK pada telefon maya (API 30, 31, 33, 34) dan cuba sentuhan sebenar. Jalan bila `app/` atau `uji/` berubah pada branch selain `main`. Gambar skrin ada dalam artifact `hasil-uji-api*`. Jangan guna `uiautomator` dalam ujian: ia mematikan AccessibilityService.
 - Jangan guna fail base64/patch (disyaki punca akaun GitHub pertama digantung). Hantar fail `.kt` penuh sahaja.
 
 ## Peta fail (`app/src/main/java/com/aiisland/app/`)
@@ -45,7 +45,7 @@ Jumlah baris di atas boleh dipakai untuk kesan kandungan berganda (ralat "Confli
 4. Tiada Bank App Shield (sengaja dibuang). Jangan tambah semula.
 5. DND (`Bus.dndMode`: 0 mati, 1 pengecualian, 2 sorok semua = lalai): `NotificationService.dndBlocks()` semak DND dari NotificationManager + listener + `Bus.dndNow` (sesetengah OEM tak konsisten). Mod 2 sorok semua notifikasi biasa; mod 1 perlukan `matchesInterruptionFilter()` DAN tiada `SUPPRESSED_EFFECT_PEEK`. Panggilan dibenarkan jika `matchesInterruptionFilter()`. `Island.quiet()` halang kad kembang sendiri bila mod != 0.
 5b. Fungsi sedia ada yang mesti terus berfungsi: Face ID scan, panggilan masuk Angkat/Tolak, balas Teks/Suara dengan butang Hantar manual (tiada had 10 saat semasa mendengar), tekan notifikasi untuk buka app, seret untuk buang, tekan lama untuk suara, pemasa/jam randik, panggilan berjalan, buih aktiviti kedua (leret kapsul untuk tukar).
-7. Gaya iOS: kapsul melebar `pw + 88` bila ada aktiviti hidup (CALL > NAV > CLOCK > PROGRESS > MUSIC; CHARGE tak melebar; boleh dimatikan melalui `Bus.liveOff`). Kapsul rehat = dua mata Mochi (`MochiEyes`), bukan robot. Buih kedua diletak dengan `offset` dari tengah; kesan goo = `RenderEffect` kabur + ambang alfa pada lapisan bentuk sahaja (API 31+, hanya bila tertutup dan buih ada). Tekan di luar kad = tutup (`Bus.outside`, daripada `FLAG_WATCH_OUTSIDE_TOUCH`), hanya untuk kad yang dibuka pengguna (`byHand`); kad kembang sendiri kekal. Leret turun atas kapsul tertutup = `Bus.openPanel(kanan)`. Cahaya tepi dalam `drawWithContent` (baca `pulse.value` dalam fasa lukis sahaja).
+7. Gaya iOS: kapsul melebar `pw + 88` bila ada aktiviti hidup (CALL > NAV > CLOCK > PROGRESS > MUSIC; CHARGE tak melebar; boleh dimatikan melalui `Bus.liveOff`). Kapsul rehat = dua mata Mochi (`MochiEyes`), bukan robot. Buih kedua diletak dengan `offset` dari tengah; kesan goo = `RenderEffect` kabur + ambang alfa pada lapisan bentuk sahaja (API 31+, hanya bila tertutup dan buih ada). Tekan di luar kad = tutup (`Bus.outside`, daripada `FLAG_WATCH_OUTSIDE_TOUCH`), hanya untuk kad yang dibuka pengguna (`byHand`); kad kembang sendiri kekal. Leret turun atas kapsul tertutup = `Bus.openPanel(kanan)` bila jari diangkat; pada Android 14 sistem mengambil alih tarikan (kita terima CANCEL) dan membuka panel sendiri. Cahaya tepi dalam `drawWithContent` (baca `pulse.value` dalam fasa lukis sahaja).
 8. Kemas kini dalam app bergantung pada repo **public** dan release yang ada aset `.apk` (workflow melampirkannya). Tag `V1.2.3` dibanding dengan `versionName`.
 6. Haptic: guna `buzz(view, Bus.haptic.value, firm)`; jangan panggil `performHapticFeedback` terus.
 
@@ -67,7 +67,7 @@ Semak juga kurungan `{}` `()` seimbang dalam setiap fail yang diubah.
 
 ## Ujian manual selepas pasang (v1.0.4)
 - Buka app Settings telefon. Tarik turun dari status bar betul-betul di sebelah kiri dan kanan kapsul: panel mesti turun.
-- Leret turun atas kapsul: kiri = notifikasi, kanan = Quick Settings.
+- Leret turun atas kapsul: panel mesti turun (Android lama: kiri = notifikasi, kanan = Quick Settings).
 - Notifikasi WhatsApp sebenar: balas Teks dan Suara, tekan untuk buka app, seret untuk buang (balas tidak diliputi ujian automatik).
 - Kad terbuka: tatal app di bawahnya. Kad yang kau buka tertutup, app tetap menatal.
 - Tetapan > Projek > Lapor masalah > Salin, kemudian tampal di mana-mana.
