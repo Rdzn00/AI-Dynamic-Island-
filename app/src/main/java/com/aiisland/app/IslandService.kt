@@ -227,7 +227,8 @@ class IslandService : AccessibilityService(), SensorEventListener {
         Bus.stopVoice = { stopVoice() }
         Bus.endVoice = { endVoice() }
         Bus.openPanel = { quick ->
-            performGlobalAction(if (quick) GLOBAL_ACTION_QUICK_SETTINGS else GLOBAL_ACTION_NOTIFICATIONS)
+            val ok = performGlobalAction(if (quick) GLOBAL_ACTION_QUICK_SETTINGS else GLOBAL_ACTION_NOTIFICATIONS)
+            android.util.Log.i("Mochi", "openPanel quick=$quick ok=$ok")
         }
         Clock.init(this)
         Clock.onDone = { timerDone() }
