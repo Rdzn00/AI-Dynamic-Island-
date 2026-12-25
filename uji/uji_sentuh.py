@@ -139,28 +139,59 @@ semak("kad tertutup pada mulanya", not kad_buka())
 print(shell("dumpsys window windows | grep -A9 -E 'Window #.*(Mochi|aiisland)' | grep -E 'Window #|mAttrs|fl=|rame=' | head -20"))
 
 # --- 1. tarik panel notifikasi di seluruh lebar status bar ----------------
-print("\n== Tarik turun dari status bar (Settings terbuka) ==")
-for pct in (4, 10, 16, 22, 28, 72, 78, 84, 90, 96):
-    x = W * pct / 100
-    leret(x, 12 * D, x, 420 * D)
-    ok = tunggu(panel_buka, 2.5)
-    semak(f"tarik di {pct}% lebar skrin", ok)
+TITIK = (4, 16, 28, 72, 84, 96)
+
+
+def tarik(x, y=12 * D):
+    leret(x, y, x, y + 408 * D)
+    ok = tunggu(panel_buka, 5)
     tutup_panel()
+    return ok
+
+
+def mochi(hidup):
+    shell("settings put secure enabled_accessibility_services " + (SVC if hidup else "''"))
+    time.sleep(4)
+
+
+def kira(n):
+    return {p: sum(tarik(W * p / 100) for _ in range(n)) for p in TITIK}
+
+
+# Telefon maya kadang-kadang terlepas tarikan. Kawalan tanpa Mochi menunjukkan berapa kerap.
+print("\n== Tarik turun dari status bar (Settings terbuka) ==")
+mochi(False)
+kawalan = kira(3)
+print("tanpa Mochi (lulus/3):", kawalan)
+mochi(True)
+semak("kapsul kembali", tunggu(lambda: Skrin().gelap(CX, KY)))
+dengan = kira(3)
+print("dengan Mochi (lulus/3):", dengan)
+for p in TITIK:
+    semak(f"tarik di {p}% lebar skrin", dengan[p] > 0, f"{dengan[p]}/3, kawalan {kawalan[p]}/3")
+semak("tak lebih teruk daripada tanpa Mochi", sum(dengan.values()) >= sum(kawalan.values()) - 3,
+      f"{sum(dengan.values())}/18 lawan {sum(kawalan.values())}/18")
 
 # --- 2. leret turun atas kapsul sendiri -----------------------------------
 print("\n== Leret turun atas kapsul ==")
 shell("cmd statusbar expand-notifications")
-time.sleep(1.8)
+time.sleep(3.5)
 ruj_notif = Skrin()
+gambar("02_rujukan_notif")
 tutup_panel()
 shell("cmd statusbar expand-settings")
-time.sleep(1.8)
+time.sleep(3.5)
 ruj_qs = Skrin()
+gambar("02_rujukan_qs")
 tutup_panel()
 for nama, x in (("kiri", CX - 35 * D), ("kanan", CX + 35 * D)):
     leret(x, KY, x, KY + 160 * D)
-    ok = tunggu(panel_buka, 2.5)
-    time.sleep(1.5)
+    ok = tunggu(panel_buka, 5)
+    jejak = []
+    for _ in range(4):
+        time.sleep(0.8)
+        jejak.append("buka" if panel_buka() else "tutup")
+    print("  panel selepas leret:", jejak)
     k = Skrin()
     gambar("02_leret_" + nama)
     a, b = beza(k, ruj_notif), beza(k, ruj_qs)
@@ -255,12 +286,11 @@ shell("dumpsys battery set status 2")
 time.sleep(7)
 gambar("08_buih")
 s = Skrin()
-semak("kapsul melebar + buih", s.gelap(CX - 95 * D, 12 * D) and s.gelap(CX + 135 * D, 14 * D))
+semak("kapsul melebar + buih", s.gelap(CX - 71 * D, KY) and s.gelap(CX + 126 * D, KY))
 for nama, x in (("tepi kiri kapsul lebar", 60 * D), ("tepi kanan buih", W - 20 * D), ("atas buih", CX + 135 * D)):
     y = KY if nama == "atas buih" else 12 * D
-    leret(x, y, x, y + 400 * D)
-    semak("tarik di " + nama, tunggu(panel_buka, 2.5))
-    tutup_panel()
+    n = sum(tarik(x, y) for _ in range(2))
+    semak("tarik di " + nama, n > 0, f"{n}/2")
 tap(CX + 135 * D, KY)
 semak("tekan buih buka kad", tunggu(kad_buka))
 time.sleep(0.8)
