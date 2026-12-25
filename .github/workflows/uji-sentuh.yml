@@ -19,8 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [34]
-        jauh: [160, 400, 620]
+        api: [30, 31, 33, 34]
     steps:
       - uses: actions/checkout@v6
 
@@ -54,10 +53,10 @@ jobs:
           profile: pixel_5
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          script: JAUH=${{ matrix.jauh }} python3 -u uji/diag_kekal.py
+          script: python3 -u uji/uji_sentuh.py
 
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: hasil-uji-api${{ matrix.api }}-${{ matrix.jauh }}
+          name: hasil-uji-api${{ matrix.api }}
           path: hasil-uji

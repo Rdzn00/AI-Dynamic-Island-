@@ -157,9 +157,17 @@ print(shell("dumpsys window windows | grep -A9 -E 'Window #.*(Mochi|aiisland)' |
 TITIK = (4, 16, 28, 72, 84, 96)
 
 
+def kekal_buka():
+    """Panel terbuka DAN masih terbuka 2 s kemudian. Android menutup semula tarikan yang terlalu pendek."""
+    if not tunggu(panel_buka, 5):
+        return False
+    time.sleep(2)
+    return panel_buka()
+
+
 def tarik(x, y=12 * D):
-    leret(x, y, x, y + 408 * D)
-    ok = tunggu(panel_buka, 5)
+    leret(x, y, x, y + 620 * D)
+    ok = kekal_buka()
     tutup_panel()
     return ok
 
@@ -199,23 +207,42 @@ time.sleep(3.5)
 ruj_qs = Skrin()
 gambar("02_rujukan_qs")
 tutup_panel()
-# Tarikan penuh (400 dp): tarikan pendek memang ditutup semula oleh Android sendiri.
-for nama, x in (("kiri", CX - 35 * D), ("kanan", CX + 35 * D)):
-    shell("logcat -c")
-    leret(x, KY, x, KY + 400 * D)
-    tunggu(panel_buka, 5)
-    time.sleep(2.5)
-    ok = panel_buka()
-    k = Skrin()
-    gambar("02_leret_" + nama)
-    a, b = beza(k, ruj_notif), beza(k, ruj_qs)
-    jenis = "notifikasi" if a <= b else "quick settings"
-    kita = "openPanel" in shell("logcat -d -s Mochi")
-    mahu = "notifikasi" if nama == "kiri" else "quick settings"
-    # Android baru mengendalikan tarikan ini sendiri; ketika itu sisi kiri/kanan tak terpakai.
-    semak(f"leret turun kapsul ({nama})", ok and (jenis == mahu or not kita),
-          f"{jenis}, dibuka oleh {'Mochi' if kita else 'sistem'}")
-    tutup_panel()
+# Kawalan tanpa Mochi dalam larian yang sama. Diukur pada Android 14: tarikan 160 dp sentiasa ditutup
+# semula oleh Android (0/15 dengan dan tanpa Mochi); 400 dp hampir dengan ambang, 620 dp jelas penuh.
+kekal = {(j, m): 0 for j in (400, 620) for m in (False, True)}
+sisi = {"kiri": 0, "kanan": 0}
+salah = []
+for u in range(3):
+    for hidup in ((False, True) if u % 2 == 0 else (True, False)):
+        mochi(hidup)
+        for jauh in (400, 620):
+            for nama, x in (("kiri", CX - 35 * D), ("kanan", CX + 35 * D)):
+                shell("logcat -c")
+                leret(x, KY, x, KY + jauh * D)
+                ok = kekal_buka()
+                kekal[(jauh, hidup)] += ok
+                info = ""
+                if hidup:
+                    k = Skrin()
+                    gambar(f"02_leret_{nama}_{jauh}")
+                    kita = "openPanel" in shell("logcat -d -s Mochi")
+                    jenis = "notifikasi" if beza(k, ruj_notif) <= beza(k, ruj_qs) else "quick settings"
+                    info = f", dibuka oleh {'Mochi' if kita else 'sistem'}, {jenis}" if ok else ""
+                    if jauh == 620:
+                        sisi[nama] += ok
+                    # Android 12 ke atas mengendalikan tarikan ini sendiri; ketika itu sisi tak terpakai.
+                    if ok and kita and jenis != ("notifikasi" if nama == "kiri" else "quick settings"):
+                        salah.append(f"{nama} {jauh}dp: {jenis}")
+                print(f"  {'dengan' if hidup else 'tanpa '} Mochi, {nama} {jauh}dp: {'kekal buka' if ok else 'TUTUP'}{info}", flush=True)
+                tutup_panel()
+mochi(True)
+semak("kapsul kembali selepas kawalan", tunggu(lambda: Skrin().gelap(CX, KY)))
+for nama in sisi:
+    semak(f"leret turun kapsul ({nama})", sisi[nama] >= 2, f"kekal buka {sisi[nama]}/3 pada 620dp")
+semak("leret kapsul buka panel yang betul", not salah, "; ".join(salah))
+for jauh in (400, 620):
+    semak(f"leret kapsul {jauh}dp tak lebih teruk daripada tanpa Mochi", kekal[(jauh, True)] >= kekal[(jauh, False)] - 1,
+          f"{kekal[(jauh, True)]}/6 lawan {kekal[(jauh, False)]}/6")
 
 # --- 3. kad ----------------------------------------------------------------
 print("\n== Kad ==")

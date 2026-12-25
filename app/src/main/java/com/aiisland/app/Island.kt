@@ -213,8 +213,8 @@ fun Island(phone: Phone) {
     val dragX = remember { Animatable(0f) }
     val dragY = remember { Animatable(0f) }
     // Leretan atas kapsul tertutup: x, y, 1 = cukup jauh untuk buka panel, 1 = bermula di separuh kanan.
-    // Panel dibuka bila jari diangkat. Pada Android 14 sistem mengambil alih tarikan ini sendiri (kita
-    // terima CANCEL), jadi jangan buka semasa jari masih meleret: ia berebut dengan sistem.
+    // Panel dibuka bila jari diangkat. Pada Android 12 ke atas sistem membuka panel sendiri daripada tarikan
+    // ini, jadi jangan buka semasa jari masih meleret: ia berebut dengan sistem.
     val swipe = remember { floatArrayOf(0f, 0f, 0f, 0f) }
     // Kad dibuka oleh jari pengguna (bukan kembang sendiri): sentuhan di luar akan menutupnya.
     var byHand by remember { mutableStateOf(false) }
