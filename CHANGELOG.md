@@ -4,7 +4,7 @@
 Pembetulan: **panel notifikasi susah ditarik** pada sesetengah telefon (dilaporkan oleh pengguna MIUI 13).
 - **Punca:** sejak v1.0.0, kapsul duduk dalam tetingkap lut sinar yang hampir selebar skrin, dan kawasan kosongnya menelan sentuhan pada status bar.
 - **Sentuhan diasingkan daripada lukisan:** hanya kapsul, buih dan kad menerima sentuhan. Status bar dan app di sekelilingnya boleh disentuh seperti biasa, walaupun kad sedang terbuka.
-- **Leret turun atas kapsul** juga buka panel. Pada Android lama (diuji pada Android 11): separuh kiri buka notifikasi, separuh kanan buka Quick Settings. Pada Android 12, 13 dan 14, sistem telefon sendiri yang membuka panel, jadi tarik macam biasa.
+- **Leret turun atas kapsul** juga buka panel. Pada Android lama (diuji pada Android 11): separuh kiri buka notifikasi, separuh kanan buka Quick Settings. Pada Android 12, 13 dan 14, sistem telefon sendiri yang membuka panel. Had yang diketahui: kalau tarikan bermula tepat atas kapsul, panel kadang-kadang tertutup semula. Tarik dari sebelah kapsul tidak terjejas.
 - **Tekan di luar kad** masih menutup kad yang kau buka, dan app di bawah turut menerima sentuhan itu. Kad yang kembang sendiri (notifikasi, lagu, cas) kekal, supaya ia tak hilang semasa menaip.
 - **Tetapan › Projek › Lapor masalah:** salin model telefon, versi Android, versi Mochi dan tetapan kapsul. Tiada apa-apa dihantar sendiri.
 - **Jimat bateri:** animasi mata hanya hidup semasa berkelip atau menjeling.
