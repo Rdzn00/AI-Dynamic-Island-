@@ -72,7 +72,8 @@ def beza(a, b):
 
 
 def fokus():
-    m = re.search(r"mCurrentFocus=(.*)", shell("dumpsys window"))
+    # "displays" sahaja: dumpsys window penuh bermula dengan keadaan lama daripada ANR terakhir.
+    m = re.search(r"mCurrentFocus=(.*)", shell("dumpsys window displays"))
     return m.group(1) if m else ""
 
 
