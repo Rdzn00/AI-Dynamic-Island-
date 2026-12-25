@@ -1,6 +1,9 @@
 package com.aiisland.app
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -1006,6 +1009,7 @@ fun SettingScreen(
     val auto by Updater.auto
     var showNew by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
+    var showReport by remember { mutableStateOf(false) }
     val ver = Updater.installed(ctx)
 
     Screen(K.Sky, false) {
@@ -1100,6 +1104,7 @@ fun SettingScreen(
         Label(L.t("project"), Modifier.rise(7))
         Card(Modifier.rise(7), pad = 16.dp) {
             ListRow("github", K.Lilac, L.t("gh_page"), L.t("gh_page_sub"), top = false, onClick = { Updater.openPage(ctx) }) { Chevron() }
+            ListRow("chat", K.Coral, L.t("report"), L.t("report_sub"), onClick = { showReport = true }) { Chevron() }
             ListRow("info", Color(0xFF8B7CFF), L.t("about"), L.t("about_sub"), onClick = { showAbout = true }) { Chevron() }
         }
         Text(
@@ -1122,6 +1127,40 @@ fun SettingScreen(
     if (showAbout) {
         InfoDialog(L.t("about"), L.t("about_body"), false) { showAbout = false }
     }
+    if (showReport) {
+        val text = remember { bugReport(ctx, svcOn, notifOn, micOn) }
+        var copied by remember { mutableStateOf(false) }
+        InfoDialog(
+            L.t("report"),
+            L.t("report_hint") + "\n\n" + text,
+            false,
+            if (copied) L.t("copied") else L.t("copy"),
+            {
+                ctx.getSystemService(ClipboardManager::class.java)
+                    .setPrimaryClip(ClipData.newPlainText("Mochi", text))
+                copied = true
+            }
+        ) { showReport = false }
+    }
+}
+
+// Maklumat telefon untuk laporan bug. Hanya disalin bila pengguna tekan Salin; tiada kandungan
+// notifikasi, nama atau akaun di dalamnya.
+private fun bugReport(ctx: Context, svc: Boolean, notif: Boolean, mic: Boolean): String {
+    val m = ctx.resources.displayMetrics
+    fun on(b: Boolean) = if (b) "on" else "off"
+    return listOf(
+        "Mochi ${Updater.installed(ctx)}",
+        "Phone: ${Build.MANUFACTURER} ${Build.MODEL}",
+        "Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+        "ROM: ${Build.DISPLAY}",
+        "Screen: ${m.widthPixels}x${m.heightPixels} px, ${(m.widthPixels / m.density).toInt()} dp, density ${m.density}",
+        "Capsule: ${Bus.pillW.value}x${Bus.pillH.value} dp, x ${Bus.offX.value}, y ${Bus.offY.value}, card ${Bus.cardScale.value}%",
+        "DND: mode ${Bus.dndMode.value}, now ${on(Bus.dndNow.value)}",
+        "Permissions: island ${on(svc)}, notifications ${on(notif)}, mic ${on(mic)}",
+        "Live off: ${Bus.liveOff.value.sorted().joinToString().ifEmpty { "-" }}",
+        "Language: ${L.lang.value}"
+    ).joinToString("\n")
 }
 
 @Composable
@@ -1142,7 +1181,14 @@ private fun PermRow(title: String, ok: Boolean, btn: String, top: Boolean, onCli
 }
 
 @Composable
-private fun InfoDialog(title: String, body: String, preview: Boolean, onClose: () -> Unit) {
+private fun InfoDialog(
+    title: String,
+    body: String,
+    preview: Boolean,
+    action: String? = null,
+    onAction: () -> Unit = {},
+    onClose: () -> Unit
+) {
     Dialog(onDismissRequest = onClose) {
         val a = remember { Animatable(0f) }
         LaunchedEffect(Unit) { a.animateTo(1f, spring(0.75f, 320f)) }
@@ -1174,7 +1220,12 @@ private fun InfoDialog(title: String, body: String, preview: Boolean, onClose: (
                 Text(body, color = Color(0xFFD6D9DF), fontSize = 14.sp, lineHeight = 21.sp)
             }
             Spacer(Modifier.height(8.dp))
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (action != null) PillAction(action, primary = true, onClick = onAction)
                 Text(
                     L.t("got_it"),
                     color = K.Lilac,

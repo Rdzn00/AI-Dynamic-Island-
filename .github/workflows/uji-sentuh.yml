@@ -1,0 +1,62 @@
+name: Uji sentuhan
+
+# Pasang APK pada telefon maya dan cuba sentuhan sebenar (tarik panel, kad, notifikasi).
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - "app/**"
+      - "uji/**"
+      - ".github/workflows/uji-sentuh.yml"
+  workflow_dispatch:
+
+jobs:
+  uji:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 31, 33, 34]
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Bina APK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;34.0.0" > /dev/null || true
+          gradle assembleDebug --no-daemon -q
+
+      - name: Hidupkan KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Uji pada telefon maya
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: python3 -u uji/uji_sentuh.py
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: hasil-uji-api${{ matrix.api }}
+          path: hasil-uji

@@ -76,6 +76,9 @@ data class Nav(
     val end: PendingIntent?
 )
 
+// Kawasan yang menerima sentuhan, dalam dp. dx = jarak pusat kotak dari pusat kapsul.
+data class TouchBox(val w: Float, val h: Float, val dx: Float, val open: Boolean)
+
 enum class Voice { IDLE, LISTENING, RESULT, SENT, ERROR }
 
 object Bus {
@@ -127,6 +130,16 @@ object Bus {
 
     // true = tetingkap besar (kad terbuka), false = tetingkap kapsul. Saiz tetap semasa animasi.
     val bigWin = mutableStateOf(false)
+
+    // Hanya kotak ini menerima sentuhan: kapsul (+ buih) bila tertutup, kad bila terbuka.
+    // Di luar kotak, sentuhan terus sampai ke status bar atau app di bawah.
+    val touchBox = mutableStateOf(TouchBox(132f, 38f, 0f, false))
+
+    // Bertambah setiap kali skrin disentuh di luar kad yang terbuka.
+    val outside = mutableStateOf(0)
+
+    // Buka panel telefon: false = notifikasi, true = Quick Settings.
+    var openPanel: (Boolean) -> Unit = {}
     val islandOn = mutableStateOf(true)
     val offX = mutableStateOf(0)
     val offY = mutableStateOf(8)

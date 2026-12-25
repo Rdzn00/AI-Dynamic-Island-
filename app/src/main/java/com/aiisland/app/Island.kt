@@ -13,7 +13,6 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDp
-import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -36,6 +35,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -212,7 +212,12 @@ fun Island(phone: Phone) {
     val scope = rememberCoroutineScope()
     val dragX = remember { Animatable(0f) }
     val dragY = remember { Animatable(0f) }
-    val swipe = remember { floatArrayOf(0f) }
+    // Leretan atas kapsul tertutup: x, y, 1 = cukup jauh untuk buka panel, 1 = bermula di separuh kanan.
+    // Panel dibuka bila jari diangkat. Pada Android 12 ke atas sistem membuka panel sendiri daripada tarikan
+    // ini, jadi jangan buka semasa jari masih meleret: ia berebut dengan sistem.
+    val swipe = remember { floatArrayOf(0f, 0f, 0f, 0f) }
+    // Kad dibuka oleh jari pengguna (bukan kembang sendiri): sentuhan di luar akan menutupnya.
+    var byHand by remember { mutableStateOf(false) }
     val note by Bus.note
     val replyTo by Bus.replyTo
     val flash by Bus.flash
@@ -243,6 +248,7 @@ fun Island(phone: Phone) {
         forceInfo = false
         picking = false
         focus = null
+        byHand = false
         Bus.note.value = null
         Bus.replyTo.value = null
         Bus.flash.value = null
@@ -286,8 +292,22 @@ fun Island(phone: Phone) {
             poke()
         }
     }
+    // Sentuhan di luar kad (app di bawah tetap menerimanya). Kad yang kembang sendiri dibiarkan,
+    // supaya notifikasi tak hilang semasa menaip atau menatal.
+    var seenOutside by remember { mutableStateOf(Bus.outside.value) }
+    val outside by Bus.outside
+    LaunchedEffect(outside) {
+        if (outside != seenOutside) {
+            seenOutside = outside
+            if (open && byHand && Bus.call.value == null && voice != Voice.LISTENING && !Bus.textActive.value) {
+                close()
+                buzz(view, Bus.haptic.value, false)
+            }
+        }
+    }
     LaunchedEffect(note?.id) {
         if (note != null) {
+            byHand = false
             open = true
             activity += 1
         }
@@ -562,10 +582,16 @@ fun Island(phone: Phone) {
         if (open) {
             Bus.bigWin.value = true
         } else {
+            byHand = false
             delay(720L)
             if (!open) Bus.bigWin.value = false
         }
     }
+
+    // Kawasan sentuh = saiz akhir apa yang kelihatan, jadi ia bertukar sekali sahaja setiap keadaan.
+    val beside = if (bubbleOn) ph + 6f else 0f
+    val box = if (open) TouchBox(tw, th, 0f, true) else TouchBox(cw + beside, ph.toFloat(), beside / 2f, false)
+    LaunchedEffect(box) { Bus.touchBox.value = box }
 
     val dens = LocalDensity.current.density
     val goo = remember { if (Build.VERSION.SDK_INT >= 31) gooEffect(dens) else null }
@@ -573,8 +599,6 @@ fun Island(phone: Phone) {
     val bx = (wd / 2f - ph / 2f) + (6f + ph) * bv
     val bs = 0.5f + 0.5f * bv
     val shape = RoundedCornerShape(rd.dp)
-    val wdS = rememberUpdatedState(wd)
-    val hdS = rememberUpdatedState(hd)
     val key = BodyKey(
         mode,
         when (mode) {
@@ -725,22 +749,21 @@ fun Island(phone: Phone) {
         }
     }
 
-    // Seluruh tetingkap: tekan di luar kad untuk tutup (macam iOS).
     Box(
         Modifier
             .fillMaxSize()
             .pointerInput(Unit) {
-                detectTapGestures(onTap = { p ->
-                    if (open && Bus.call.value == null) {
-                        val half = wdS.value * density / 2f
-                        val cx = size.width / 2f
-                        val bottom = (ISLAND_PAD + hdS.value) * density
-                        if (p.x < cx - half || p.x > cx + half || p.y > bottom) {
-                            close()
-                            buzz(view, Bus.haptic.value, false)
+                // Buih dan celah di kanan kapsul: leret turun juga buka panel. Kapsul/kad ada pengendali sendiri.
+                var sum = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { sum = 0f },
+                    onDragEnd = {
+                        if (!open && sum > 18.dp.toPx()) {
+                            buzz(view, Bus.haptic.value, true)
+                            Bus.openPanel(true)
                         }
                     }
-                })
+                ) { _, dy -> sum += dy }
             },
         contentAlignment = Alignment.TopCenter
     ) {
@@ -797,6 +820,7 @@ fun Island(phone: Phone) {
                                     Live.CALL, Live.CLOCK, Live.MUSIC, Live.NAV, Live.PROGRESS -> p
                                     else -> if (Bus.media.value != null) Live.MUSIC else null
                                 }
+                                byHand = true
                                 open = true
                                 activity += 1
                                 poke()
@@ -805,6 +829,7 @@ fun Island(phone: Phone) {
                         onLongPress = {
                             if (Bus.call.value == null) {
                                 buzz(view, Bus.haptic.value, true)
+                                byHand = true
                                 open = true
                                 activity += 1
                                 Bus.note.value = null
@@ -816,13 +841,19 @@ fun Island(phone: Phone) {
                 }
                 .pointerInput(Unit) {
                     detectDragGestures(
+                        onDragStart = { at ->
+                            swipe.fill(0f)
+                            if (at.x > size.width / 2f) swipe[3] = 1f
+                        },
                         onDragEnd = {
                             if (!open) {
-                                if (abs(swipe[0]) > 80f && countNow.value >= 2) {
+                                if (swipe[2] == 1f) {
+                                    Bus.openPanel(swipe[3] == 1f)
+                                } else if (abs(swipe[0]) > 80f && countNow.value >= 2) {
                                     swap = !swap
                                     buzz(view, Bus.haptic.value, false)
                                 }
-                                swipe[0] = 0f
+                                swipe.fill(0f)
                             } else {
                                 scope.launch {
                                     val far = abs(dragX.value) > 140f || dragY.value < -90f
@@ -840,7 +871,7 @@ fun Island(phone: Phone) {
                             }
                         },
                         onDragCancel = {
-                            swipe[0] = 0f
+                            swipe.fill(0f)
                             scope.launch {
                                 dragX.snapTo(0f)
                                 dragY.snapTo(0f)
@@ -855,6 +886,12 @@ fun Island(phone: Phone) {
                             }
                         } else {
                             swipe[0] += amount.x
+                            swipe[1] += amount.y
+                            // Leret turun: kapsul menutup status bar, jadi buka panel telefon untuk pengguna.
+                            if (swipe[2] == 0f && swipe[1] > 18.dp.toPx() && swipe[1] > abs(swipe[0])) {
+                                swipe[2] = 1f
+                                buzz(view, Bus.haptic.value, true)
+                            }
                         }
                     }
                 }
@@ -912,6 +949,7 @@ fun Island(phone: Phone) {
                     .background(if (gooOn) Color.Transparent else Color.Black)
                     .clickable {
                         focus = sec
+                        byHand = true
                         open = true
                         activity += 1
                         buzz(view, Bus.haptic.value, false)
@@ -928,36 +966,26 @@ fun Island(phone: Phone) {
 // Gembira = lengkung ^ ^, tidur = garis, mendengar = tinggi ikut kuat suara.
 @Composable
 private fun MochiEyes(mood: Mood, ph: Int, tilt: Float) {
-    val t = rememberInfiniteTransition(label = "eyes")
-    val blink by t.animateFloat(
-        initialValue = 1f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            keyframes {
-                durationMillis = 4600
-                1f at 4150
-                0.1f at 4260
-                1f at 4400
-            }
-        ),
-        label = "blink"
-    )
-    val look by t.animateFloat(
-        initialValue = 0f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            keyframes {
-                durationMillis = 7000
-                0f at 2100
-                2.5f at 2600
-                2.5f at 3800
-                -2f at 4300
-                -2f at 5500
-                0f at 6100
-            }
-        ),
-        label = "look"
-    )
+    // Animasi hanya hidup semasa berkelip/menjeling. Di antaranya tiada bingkai dilukis (jimat bateri).
+    val blink = remember { Animatable(1f) }
+    val look = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(4200L)
+            blink.animateTo(0.1f, tween(110))
+            blink.animateTo(1f, tween(140))
+        }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(2600L)
+            look.animateTo(2.5f, tween(450))
+            delay(1200L)
+            look.animateTo(-2f, tween(450))
+            delay(1200L)
+            look.animateTo(0f, tween(500))
+        }
+    }
     val lv by Bus.level
     val eh = (ph * 0.36f).coerceIn(9f, 20f)
     val ew = eh * 0.4f
@@ -967,7 +995,7 @@ private fun MochiEyes(mood: Mood, ph: Int, tilt: Float) {
         val w = ew * d
         val g = gap * d
         val cy = size.height / 2f
-        val dx = (look + tilt * 2f) * d
+        val dx = (look.value + tilt * 2f) * d
         val happy = mood == Mood.HAPPY || mood == Mood.GIGGLE || mood == Mood.PARTY || mood == Mood.DANCE
         val sleepy = mood == Mood.SLEEP || mood == Mood.SLEEPY
         val listen = mood == Mood.LISTENING
@@ -987,7 +1015,7 @@ private fun MochiEyes(mood: Mood, ph: Int, tilt: Float) {
                 val h = when {
                     sleepy -> w * 0.5f
                     listen -> eh * d * (0.45f + 0.55f * lv)
-                    else -> eh * d * blink
+                    else -> eh * d * blink.value
                 }.coerceAtLeast(w * 0.4f)
                 val a = if (sleepy) 0.6f else 1f
                 drawRoundRect(

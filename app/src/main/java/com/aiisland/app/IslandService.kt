@@ -32,9 +32,12 @@ import android.os.VibratorManager
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.util.Log
 import android.view.Display
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.Surface
+import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import androidx.compose.runtime.LaunchedEffect
@@ -86,6 +89,7 @@ class IslandService : AccessibilityService(), SensorEventListener {
     private val owner = Owner()
     private val handler = Handler(Looper.getMainLooper())
     private var view: ComposeView? = null
+    private var touch: View? = null
     private var shakeAt = 0L
     private var recognizer: SpeechRecognizer? = null
     private var sensors: SensorManager? = null
@@ -223,6 +227,10 @@ class IslandService : AccessibilityService(), SensorEventListener {
         Bus.startVoice = { startVoice() }
         Bus.stopVoice = { stopVoice() }
         Bus.endVoice = { endVoice() }
+        Bus.openPanel = { quick ->
+            val ok = performGlobalAction(if (quick) GLOBAL_ACTION_QUICK_SETTINGS else GLOBAL_ACTION_NOTIFICATIONS)
+            Log.i("Mochi", "openPanel quick=$quick ok=$ok")
+        }
         Clock.init(this)
         Clock.onDone = { timerDone() }
         val d = getSystemService(DisplayManager::class.java)
@@ -239,6 +247,7 @@ class IslandService : AccessibilityService(), SensorEventListener {
         Bus.startVoice = {}
         Bus.stopVoice = {}
         Bus.endVoice = {}
+        Bus.openPanel = {}
         Clock.onDone = {}
         handler.removeCallbacksAndMessages(null)
         try {
@@ -478,13 +487,14 @@ class IslandService : AccessibilityService(), SensorEventListener {
 
     private fun detachIsland() {
         sensors?.unregisterListener(this)
-        val v = view
-        if (v != null) {
+        for (v in listOf(touch, view)) {
+            if (v == null) continue
             try {
                 wm?.removeView(v)
             } catch (e: Exception) {
             }
         }
+        touch = null
         view = null
         shown = false
         Bus.stopVoice()
@@ -492,8 +502,31 @@ class IslandService : AccessibilityService(), SensorEventListener {
         Bus.replyTo.value = null
         Bus.flash.value = null
         Bus.bigWin.value = false
+        Bus.touchBox.value = TouchBox(Bus.pillW.value.toFloat(), Bus.pillH.value.toFloat(), 0f, false)
     }
 
+    // Tetingkap lut sinar yang menerima sentuhan bagi pihak lukisan pulau, lalu menghantarnya
+    // ke ComposeView `target` dengan koordinat yang dibetulkan.
+    private class TouchView(c: Context, private val target: View) : View(c) {
+        private val at = IntArray(2)
+
+        override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+            if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) {
+                Bus.outside.value += 1
+                return true
+            }
+            target.getLocationOnScreen(at)
+            val c = MotionEvent.obtain(e)
+            c.offsetLocation(e.rawX - e.x - at[0], e.rawY - e.y - at[1])
+            target.dispatchTouchEvent(c)
+            c.recycle()
+            return true
+        }
+    }
+
+    // Dua tetingkap: (1) lukisan, tembus sentuhan dan saiznya tetap semasa animasi supaya kapsul
+    // tak melompat; (2) TouchView lut sinar sebesar apa yang kelihatan sahaja (Bus.touchBox).
+    // Jangan jadikan tetingkap lukisan boleh disentuh: kawasan kosongnya akan menyekat status bar.
     private fun attachIsland() {
         val w = getSystemService(WindowManager::class.java)
         wm = w
@@ -507,10 +540,12 @@ class IslandService : AccessibilityService(), SensorEventListener {
             compactH(),
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         )
+        lp.title = "MochiLukisan"
         lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
         lp.x = (Bus.offX.value * density).toInt()
         lp.y = ((Bus.offY.value - ISLAND_PAD) * density).toInt()
@@ -522,6 +557,22 @@ class IslandService : AccessibilityService(), SensorEventListener {
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
 
+        val tp = WindowManager.LayoutParams()
+        tp.copyFrom(lp)
+        tp.title = "MochiSentuh"
+        val tapFlags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+        fun fitTouch(b: TouchBox) {
+            tp.width = (b.w * density).roundToInt()
+            tp.height = (b.h * density).roundToInt()
+            tp.x = ((Bus.offX.value + b.dx) * density).roundToInt()
+            tp.y = (Bus.offY.value * density).roundToInt()
+            // Sentuhan di luar hanya perlu diketahui bila ada kad untuk ditutup.
+            tp.flags = if (b.open) tapFlags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH else tapFlags
+        }
+
         Bus.note.value = null
         Bus.replyTo.value = null
         Bus.flash.value = null
@@ -531,12 +582,21 @@ class IslandService : AccessibilityService(), SensorEventListener {
         val v = ComposeView(this)
         v.setViewTreeLifecycleOwner(owner)
         v.setViewTreeSavedStateRegistryOwner(owner)
+        val t = TouchView(this, v)
         v.setContent {
             val ox by Bus.offX
             val oy by Bus.offY
             val big by Bus.bigWin
             val pw by Bus.pillW
             val ph by Bus.pillH
+            val box by Bus.touchBox
+            LaunchedEffect(ox, oy, box) {
+                fitTouch(box)
+                try {
+                    w.updateViewLayout(t, tp)
+                } catch (e: Exception) {
+                }
+            }
             LaunchedEffect(ox, oy, big, pw, ph) {
                 lp.x = (ox * density).toInt()
                 lp.y = ((oy - ISLAND_PAD) * density).toInt()
@@ -554,7 +614,15 @@ class IslandService : AccessibilityService(), SensorEventListener {
         } catch (e: Exception) {
             return
         }
+        fitTouch(Bus.touchBox.value)
+        try {
+            w.addView(t, tp)
+        } catch (e: Exception) {
+            w.removeView(v)
+            return
+        }
         view = v
+        touch = t
         shown = true
         val sm = sensors
         if (sm != null) {
