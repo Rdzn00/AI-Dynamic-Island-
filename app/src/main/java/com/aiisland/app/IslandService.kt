@@ -511,6 +511,9 @@ class IslandService : AccessibilityService(), SensorEventListener {
         private val at = IntArray(2)
 
         override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+            if (e.actionMasked != MotionEvent.ACTION_MOVE) {
+                Log.i("Mochi", "sentuh ${MotionEvent.actionToString(e.actionMasked)} y=${e.rawY.toInt()} dt=${e.eventTime - e.downTime} flags=${e.flags}")
+            }
             if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) {
                 Bus.outside.value += 1
                 return true

@@ -19,7 +19,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 31, 33, 34]
+        api: [31, 34]
+        expand: [0, 1]
     steps:
       - uses: actions/checkout@v6
 
@@ -53,10 +54,10 @@ jobs:
           profile: pixel_5
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          script: python3 -u uji/uji_sentuh.py
+          script: EXPAND=${{ matrix.expand }} python3 -u uji/diag_gagal.py
 
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: hasil-uji-api${{ matrix.api }}
+          name: hasil-uji-api${{ matrix.api }}-${{ matrix.expand }}
           path: hasil-uji
